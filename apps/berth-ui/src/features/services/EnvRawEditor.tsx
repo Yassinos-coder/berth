@@ -58,7 +58,7 @@ export function EnvRawEditor({
               aria-checked={format === option.value}
               onClick={() => format !== option.value && reformat(option.value, showSecrets)}
               className={cn(
-                'rounded px-3 py-1 font-mono text-xs transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40',
+                'rounded-[6px] px-3 py-1 font-mono text-xs transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40',
                 format === option.value
                   ? 'bg-background text-foreground shadow-sm'
                   : 'text-muted-foreground hover:text-foreground',

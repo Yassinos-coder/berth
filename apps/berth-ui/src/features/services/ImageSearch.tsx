@@ -71,7 +71,7 @@ export function ImageSearch({ dbOnly = false, onSelect }: ImageSearchProps) {
               type="button"
               onClick={() => pick(image)}
               className={cn(
-                'hover:bg-muted flex w-full items-start gap-3 rounded-md px-3 py-2 text-left transition-colors',
+                'hover:bg-muted flex w-full items-start gap-3 rounded-[5px] px-3 py-2 text-left transition-colors',
                 selected?.name === image.name && 'bg-muted',
               )}
             >
