@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Package installs skip any version published less than seven days ago (`bunfig.toml`), so a freshly hijacked release of a dependency cannot reach the build. Versions already in the lockfile are unaffected.
+- The CI workflows pin their GitHub Actions to exact commits, and the main CI workflow only has read access to the repository.
+- `bun run check` runs type-check, tests and build of every workspace in one command.
+
 
 ### Changed
 

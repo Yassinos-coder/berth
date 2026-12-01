@@ -24,6 +24,7 @@
     "docs:build": "bun --filter @berth/docs build",
     "lint": "turbo run lint",
     "test": "turbo run test",
+    "check": "turbo run type-check test build",
     "type-check": "turbo run type-check"
   },
   "devDependencies": {

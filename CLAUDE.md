@@ -2,6 +2,12 @@
 
 This file is your memory of what Berth is and every architectural decision made so far. Read it fully before working. Global preferences in `~/.claude/CLAUDE.md` still apply (TypeScript conventions, no self-attribution in commits, never push without explicit approval, run `/changelog` before push, gitignore `package-lock.json`, etc.). **Package manager is Bun, not pnpm** (`bun install`, `bun --filter @berth/x <script>`, `bunx`); `bun.lock` is committed..
 
+## Commands
+
+- `bun run check` before any push: type-check, tests and build of every workspace (the `lint` scripts are dead: there is no ESLint config yet) (the Rust agent has its own `cargo fmt --check`, `cargo clippy`, `cargo test` in CI).
+- `bunfig.toml` sets a seven-day release cooldown for new dependency versions. For a vetted urgent patch add `package@x.y.z` to `minimumReleaseAgeExcludes`; do not lower the cooldown.
+- Berth ships a root install script and a panel that runs as root-adjacent infrastructure: treat anything touching `install.sh`, the agent, mTLS or enrollment as security-critical and use the `security-scan` skill before changing it.
+
 ## What Berth is
 
 A **self-hosted, source-available deployment panel** for your own VPS — the manageability of Railway/Render/Hostinger, but on infrastructure the user owns (OVH, Hetzner, any Ubuntu box). Install a panel on your VPS, connect GitHub, deploy apps/databases/services with per-container resource limits, RBAC teams, and CI/CD on push.
@@ -70,7 +76,7 @@ docs/architecture.md — full design
 
 ## Follow the global backend/frontend conventions from ~/.claude/CLAUDE.md
 
-Nest: Controller→Service→Repository→DB. Interfaces in `interfaces/` folders (never inline, never `types/`). Validators in `validators/` folders. Utilities as static-method classes. Early returns. NestJS built-in exceptions. No comments/JSDoc. `@` import alias. **Berth panel uses plain PostgreSQL via Prisma** (settled decision #10) — repositories wrap the Prisma client. Ignore the Supabase repo pattern (schema/tableName class props) from the global conventions; it does not apply here.
+Nest: Controller→Service→Repository→DB. Interfaces in `interfaces/` folders (never inline, never `types/`). Validators in `validators/` folders. Utilities as static-method classes. Early returns. NestJS built-in exceptions. Comments only for the non-obvious why. `@` import alias. **Berth panel uses plain PostgreSQL via Prisma** (settled decision #10) — repositories wrap the Prisma client. Ignore the Supabase repo pattern (schema/tableName class props) from the global conventions; it does not apply here.
 
 **API protection = `nestjs-shield`** (our own package, `yassinoscoder`) — NOT `@nestjs/throttler`. Covers rate limiting, IP allow/block lists, auto-ban, slow-down, UA filtering, burst caps, and payload limits, with pluggable memory/Redis storage. Guards the public panel surface: admin login (auto-ban + slow-down on repeated failures), GitHub webhook receiver, and the agent-facing endpoints.
 
