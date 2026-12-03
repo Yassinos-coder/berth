@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.21.1] - 2026-12-03
+
+### Security
+
+- Rate limits and auto-ban now apply to each visitor's own address. The API saw every browser request as coming from the panel's web container, so one abusive client could get everyone throttled or temporarily banned. This also covers a panel served on its own domain.
+- Forwarded address headers are believed only from the panel's web container and its reverse proxy, so a deployed app calling the API directly cannot pretend to be someone else.
+
+### Fixed
+
+- Sessions and the audit log record the visitor's address instead of an internal container address.
+
 ## [0.21.0] - 2026-12-03
 
 ### Security

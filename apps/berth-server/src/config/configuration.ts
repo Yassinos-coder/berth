@@ -11,6 +11,8 @@ export interface AppConfig {
   corsOrigin: string;
   localBootstrapToken: string;
   setupKey: string;
+  uiProxyHost: string;
+  edgeProxyHost: string;
   localHostname: string;
   caCertPath: string;
   caKeyPath: string;
@@ -49,6 +51,8 @@ export default (): AppConfig => ({
   corsOrigin: process.env.BERTH_CORS_ORIGIN ?? 'http://localhost:3000',
   localBootstrapToken: process.env.BERTH_LOCAL_BOOTSTRAP ?? '',
   setupKey: process.env.BERTH_SETUP_KEY ?? '',
+  uiProxyHost: process.env.BERTH_UI_PROXY_HOST ?? '',
+  edgeProxyHost: process.env.BERTH_EDGE_PROXY_HOST ?? '',
   localHostname: process.env.BERTH_LOCAL_HOSTNAME ?? '',
   caCertPath: process.env.BERTH_CA_CERT_PATH ?? './certs/ca.pem',
   caKeyPath: process.env.BERTH_CA_KEY_PATH ?? './certs/ca-key.pem',

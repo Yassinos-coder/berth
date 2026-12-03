@@ -1,10 +1,13 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { clientIpMiddleware } from './common/middleware/client-ip.middleware';
+import { ProxyAddressCache } from './common/utils/proxy-address-cache';
 import { httpLoggerMiddleware } from './common/middleware/http-logger.middleware';
 
 function assertProductionSecrets(): void {
@@ -23,6 +26,14 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { cors: false, rawBody: true });
   const corsOrigin = process.env.BERTH_CORS_ORIGIN ?? 'http://localhost:3000';
 
+  const config = app.get(ConfigService);
+
+  app.use(
+    clientIpMiddleware(
+      new ProxyAddressCache(config.get<string>('uiProxyHost') ?? ''),
+      new ProxyAddressCache(config.get<string>('edgeProxyHost') ?? ''),
+    ),
+  );
   app.use(helmet());
   app.use(cookieParser());
   app.use(httpLoggerMiddleware);

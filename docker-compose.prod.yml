@@ -39,6 +39,9 @@ services:
       BERTH_HTTP_PORT: ${BERTH_HTTP_PORT:-4000}
       DATABASE_URL: postgresql://${POSTGRES_USER:-berth}:${POSTGRES_PASSWORD:-berth}@postgres:5432/${POSTGRES_DB:-berth}
       REDIS_URL: redis://redis:6379
+      # The only containers whose forwarding headers give the visitor's address.
+      BERTH_UI_PROXY_HOST: berth-ui
+      BERTH_EDGE_PROXY_HOST: berth-caddy
       BERTH_CA_CERT_PATH: /certs/ca.pem
       BERTH_CA_KEY_PATH: /certs/ca-key.pem
     volumes:

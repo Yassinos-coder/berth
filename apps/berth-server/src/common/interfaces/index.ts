@@ -22,3 +22,8 @@ export interface AuthenticatedUser {
 export interface RequestWithUser {
   user: AuthenticatedUser;
 }
+
+export interface ProxyAddresses {
+  ui: string[];
+  edge: string[];
+}
