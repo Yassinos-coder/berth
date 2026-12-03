@@ -26,7 +26,7 @@ By default Berth builds with your `Dockerfile`, or [Railpack](https://railpack.c
 
 ### Upgrading from Nixpacks
 
-Run `berth-update` on the panel server first, then the agent installer again on each remote server. Services set to Auto without a `Dockerfile` use Railpack from their next build. If that build or its health check fails, the previous version keeps running; check any `nixpacks.toml`, which Railpack does not read.
+Run `berth-update` **twice** on the panel server first: the first run still uses the previous updater, which does not install Railpack. Then run the agent installer again on each remote server. Services set to Auto without a `Dockerfile` use Railpack from their next build. If that build or its health check fails, the previous version keeps running; check any `nixpacks.toml`, which Railpack does not read.
 
 ## Live logs and progress
 
