@@ -8,14 +8,25 @@ The agent clones the repository with a short-lived access token, builds the imag
 
 ## Build settings
 
-By default Berth builds with your `Dockerfile`, or Nixpacks if none exists. Each service can override:
+By default Berth builds with your `Dockerfile`, or [Railpack](https://railpack.com) if none exists. Each service can override:
 
 | Setting | Purpose |
 | --- | --- |
 | Root directory | Build a subfolder, useful for monorepos |
-| Build command | Passed to Nixpacks as the build command |
-| Start command | Passed to Nixpacks as the start command |
+| Build command | Overrides the build step Railpack detects |
+| Start command | Overrides the start command Railpack detects |
 | Target platform | `linux/amd64` or `linux/arm64` |
+
+## Railpack builds
+
+- Only `VITE_*` and `RAILPACK_*` variables are available while building. Their values are passed as build secrets. Use `RAILPACK_*` to configure Railpack, for example `RAILPACK_NODE_VERSION`.
+- Railpack reads the Node version from `engines.node`, `.nvmrc` or `.node-version`. It installs only releases that are at least 14 days old, so a brand-new release arrives two weeks late.
+- Servers whose Docker uses the classic `overlay2` store get one extra container, `buildx_buildkit_berth-railpack0`, which runs the builds. Docker's own builder is used where the containerd image store is enabled.
+- A service set to the old Nixpacks builder keeps using it on servers that have Nixpacks. New installs do not include Nixpacks, so switch such a service to Auto before moving it to a new server.
+
+### Upgrading from Nixpacks
+
+Run `berth-update` on the panel server first, then the agent installer again on each remote server. Services set to Auto without a `Dockerfile` use Railpack from their next build. If that build or its health check fails, the previous version keeps running; check any `nixpacks.toml`, which Railpack does not read.
 
 ## Live logs and progress
 
@@ -36,5 +47,5 @@ Turn on previews for a service and every pull request from the same repository g
 | Symptom | Check |
 | --- | --- |
 | Pushes do not deploy | The GitHub App is installed on the repository, and the webhook shows recent deliveries without errors. |
-| Build fails | Read the build log. Try the same build locally with Docker or Nixpacks. |
+| Build fails | Read the build log. Try the same build locally with Docker or Railpack. |
 | Container never becomes healthy | Confirm the port matches the one your app listens on, and that the health check path returns success. |

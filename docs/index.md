@@ -18,7 +18,7 @@ hero:
 
 features:
   - title: Push to deploy
-    details: Connect GitHub and every push builds and ships. Berth uses your Dockerfile, or Nixpacks when there isn't one, and streams the build log live.
+    details: Connect GitHub and every push builds and ships. Berth uses your Dockerfile, or Railpack when there isn't one, and streams the build log live.
   - title: Databases and services in a click
     details: Postgres, Redis, MySQL and S3-compatible storage come from templates. Run any Docker image too.
   - title: Automatic HTTPS

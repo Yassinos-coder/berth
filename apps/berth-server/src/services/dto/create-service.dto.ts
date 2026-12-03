@@ -17,8 +17,8 @@ import { ServiceKind } from '@prisma/client';
 import { ReplicaPolicyDto } from './replica-policy.dto';
 
 class BuildConfigDto {
-  @IsIn(['auto', 'nixpacks', 'dockerfile'])
-  builder!: 'auto' | 'nixpacks' | 'dockerfile';
+  @IsIn(['auto', 'railpack', 'nixpacks', 'dockerfile'])
+  builder!: 'auto' | 'railpack' | 'nixpacks' | 'dockerfile';
 
   @IsOptional()
   @IsString()

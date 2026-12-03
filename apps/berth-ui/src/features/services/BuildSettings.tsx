@@ -15,7 +15,7 @@ import { useUpdateServiceSettings } from '@/hooks/useServicesMutations';
 import { useGithubTree } from '@/hooks/useGithubQueries';
 import type { BuildConfig } from '@berth/protocol';
 
-type Builder = 'auto' | 'nixpacks' | 'dockerfile';
+type Builder = BuildConfig['builder'];
 
 function Field({
   label,
@@ -101,8 +101,8 @@ export function BuildSettings({
   const update = useUpdateServiceSettings(serviceId);
   const tree = useGithubTree(repo, branch);
 
-  const showDockerfile = builder !== 'nixpacks';
-  const showNixpacks = builder !== 'dockerfile';
+  const showDockerfile = builder === 'auto' || builder === 'dockerfile';
+  const showCommands = builder !== 'dockerfile';
   const dockerfileOptions = (tree.data?.dockerfiles ?? []).filter(
     (path) => !rootDirectory || path.startsWith(`${rootDirectory}/`) || path === rootDirectory,
   );
@@ -129,14 +129,17 @@ export function BuildSettings({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="auto">Auto (Dockerfile if present, else Nixpacks)</SelectItem>
+              <SelectItem value="auto">Auto (Dockerfile if present, else Railpack)</SelectItem>
               <SelectItem value="dockerfile">Dockerfile</SelectItem>
-              <SelectItem value="nixpacks">Nixpacks</SelectItem>
+              <SelectItem value="railpack">Railpack</SelectItem>
+              {build.builder === 'nixpacks' ? (
+                <SelectItem value="nixpacks">Nixpacks (legacy)</SelectItem>
+              ) : null}
             </SelectContent>
           </Select>
           <p className="text-muted-foreground text-xs">
-            Use Dockerfile when your repo ships one; Nixpacks auto-builds
-            otherwise.
+            Use Dockerfile when your repo ships one; Railpack builds everything
+            else. RAILPACK_* variables configure it.
           </p>
         </div>
 
@@ -189,18 +192,18 @@ export function BuildSettings({
           )
         ) : null}
 
-        {showNixpacks ? (
+        {showCommands ? (
           <>
             <Field
               label="Build command"
-              hint="Nixpacks only. Overrides the auto-detected build step; leave blank to auto-detect."
+              hint="Not used by Dockerfile builds. Overrides the detected build step; leave blank to auto-detect."
               placeholder="npx turbo run build --filter=@app/service"
               value={buildCommand}
               onChange={setBuildCommand}
             />
             <Field
               label="Start command"
-              hint="Nixpacks only. Command that starts your app inside the container."
+              hint="Not used by Dockerfile builds. Command that starts your app inside the container."
               placeholder="node apps/service/dist/main.js"
               value={startCommand}
               onChange={setStartCommand}

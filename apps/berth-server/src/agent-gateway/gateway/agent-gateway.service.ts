@@ -88,15 +88,14 @@ export class AgentGatewayService implements OnModuleInit, OnApplicationShutdown 
       return;
     }
     if (url.pathname === '/agent') {
-      const versionError = ProtocolVersionValidator.check(
-        url.searchParams.get('protocol'),
-      );
+      const protocol = url.searchParams.get('protocol');
+      const versionError = ProtocolVersionValidator.check(protocol);
       if (versionError) {
         this.logger.warn(`agent connection refused: ${versionError}`);
         ws.close(1008, versionError);
         return;
       }
-      this.handleAgent(ws, req);
+      this.handleAgent(ws, req, ProtocolVersionValidator.parse(protocol));
       return;
     }
     ws.close(1008, 'unknown path');
@@ -129,7 +128,7 @@ export class AgentGatewayService implements OnModuleInit, OnApplicationShutdown 
     });
   }
 
-  private handleAgent(ws: WebSocket, req: IncomingMessage): void {
+  private handleAgent(ws: WebSocket, req: IncomingMessage, protocol: number): void {
     const socket = req.socket as tls.TLSSocket;
     if (!socket.authorized) {
       ws.close(1008, 'client certificate required');
@@ -166,7 +165,7 @@ export class AgentGatewayService implements OnModuleInit, OnApplicationShutdown 
         ws.close(1008, 'certificate not accepted');
         return;
       }
-      this.startAgentSession(ws, serverId, remoteAddress);
+      this.startAgentSession(ws, serverId, remoteAddress, protocol);
       if (renewalDue) this.certificateRenewal.request(serverId);
     });
   }
@@ -197,8 +196,9 @@ export class AgentGatewayService implements OnModuleInit, OnApplicationShutdown 
     ws: WebSocket,
     serverId: string,
     remoteAddress: string,
+    protocol: number,
   ): void {
-    this.registry.register(serverId, ws);
+    this.registry.register(serverId, ws, protocol);
     void this.markStatus(serverId, AgentStatus.online, remoteAddress || undefined).then(() =>
       this.health.onConnected(serverId),
     );

@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { RequestContext } from '../../common/utils/request-context.util';
 import type { WebSocket } from 'ws';
-import type { PanelToAgent } from '@berth/protocol';
+import { PROTOCOL_VERSION, type PanelToAgent } from '@berth/protocol';
 import { ReconcilePlanner } from '../reconcile/reconcile-planner.service';
 import { ReconcileRepository } from '../reconcile/reconcile.repository';
 
@@ -9,18 +9,20 @@ import { ReconcileRepository } from '../reconcile/reconcile.repository';
 export class AgentRegistry {
   private readonly logger = new Logger(AgentRegistry.name);
   private readonly sockets = new Map<string, WebSocket>();
+  private readonly protocols = new Map<string, number>();
 
   constructor(
     private readonly planner: ReconcilePlanner,
     private readonly repository: ReconcileRepository,
   ) {}
 
-  register(serverId: string, socket: WebSocket): void {
+  register(serverId: string, socket: WebSocket, protocol: number): void {
     const existing = this.sockets.get(serverId);
     if (existing && existing !== socket) {
       existing.terminate();
     }
     this.sockets.set(serverId, socket);
+    this.protocols.set(serverId, protocol);
   }
 
   unregister(serverId: string, socket: WebSocket): void {
@@ -49,7 +51,7 @@ export class AgentRegistry {
       return;
     }
     const [services, proxies, panel] = await Promise.all([
-      this.planner.desiredForServer(serverId),
+      this.planner.desiredForServer(serverId, this.protocols.get(serverId) ?? PROTOCOL_VERSION),
       this.planner.proxyRoutesForServer(serverId),
       this.planner.panelRouteForServer(serverId),
     ]);

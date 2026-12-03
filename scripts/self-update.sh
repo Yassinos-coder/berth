@@ -16,6 +16,11 @@ log "fetching latest production"
 git fetch --depth 1 origin production
 # Untracked files (.env, panel-certs/, certs/) are preserved by reset --hard.
 git reset --hard origin/production
+# This copy of the script is the one from before the update: continue with the new
+# one, so steps it adds run now instead of at the next update.
+if [[ -z "${BERTH_UPDATE_RESTARTED:-}" ]]; then
+  BERTH_UPDATE_RESTARTED=1 exec bash "$REPO_DIR/scripts/self-update.sh"
+fi
 
 log "making sure nightly panel backups are set up"
 bash "$REPO_DIR/scripts/panel-backup.sh" install-timer || log "could not set up nightly backups (continuing)"
@@ -37,6 +42,8 @@ if command -v cargo >/dev/null 2>&1 || [[ -x /root/.cargo/bin/cargo ]]; then
       /etc/systemd/system/berth-agent.service
     systemctl daemon-reload
   fi
+  bash "$REPO_DIR/apps/berth-agent/install-builders.sh" ||
+    log "could not install the build tools (continuing; see the message above)"
   log "restarting the agent (managed containers are unaffected)"
   systemctl restart berth-agent
 fi

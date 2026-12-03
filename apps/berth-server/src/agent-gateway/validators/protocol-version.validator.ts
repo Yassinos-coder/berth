@@ -3,8 +3,13 @@ import { MIN_SUPPORTED_AGENT_PROTOCOL, PROTOCOL_VERSION } from '@berth/protocol'
 const LEGACY_AGENT_PROTOCOL = 1;
 
 export class ProtocolVersionValidator {
+  /** Agents that send no version are the first protocol. */
+  static parse(raw: string | null): number {
+    return raw === null ? LEGACY_AGENT_PROTOCOL : Number(raw);
+  }
+
   static check(raw: string | null): string | null {
-    const version = raw === null ? LEGACY_AGENT_PROTOCOL : Number(raw);
+    const version = ProtocolVersionValidator.parse(raw);
     if (!Number.isInteger(version) || version < 1) {
       return 'invalid protocol version';
     }

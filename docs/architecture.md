@@ -45,7 +45,7 @@ type ServiceSource =
   | { kind: 'git'; repo: string; branch: string; build: BuildConfig };
 
 interface BuildConfig {
-  builder: 'auto' | 'nixpacks' | 'dockerfile';
+  builder: 'auto' | 'railpack' | 'nixpacks' | 'dockerfile';
   dockerfilePath?: string;
   buildArgs?: Record<string, string>;
   rootDirectory?: string;              // monorepo support
@@ -114,7 +114,7 @@ Containers labeled `berth.service_id` + `berth.spec_hash`. Unlabeled containers 
 ```
 GitHub push → webhook to Nest (verify HMAC) → which app/agent?
   → Nest sends Reconcile with updated spec down the agent channel (+ short-lived scoped deploy token, NOT the raw GitHub PAT)
-  → agent: clone → Dockerfile else Nixpacks → build (stream logs) → start new container with cpu/mem/priority
+  → agent: clone → Dockerfile else Railpack → build (stream logs) → start new container with cpu/mem/priority
   → healthcheck passes → stop old container (zero-downtime) → ServiceStatus(running)
   → Nest records deployment history
 ```

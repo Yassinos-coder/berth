@@ -29,7 +29,7 @@ describe('DeployStages (git)', () => {
       'pending',
     ]);
     expect(
-      states(git('deploying', ['==> Cloning branch main', '==> Building with Nixpacks', '==> Build finished', '==> Starting container'])),
+      states(git('deploying', ['==> Cloning branch main', '==> Building with Railpack', '==> Build finished', '==> Starting container'])),
     ).toEqual(['done', 'done', 'active', 'pending']);
     expect(
       states(git('deploying', ['==> Building with Dockerfile', '==> Starting container', '==> Waiting for health check'])),

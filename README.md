@@ -16,7 +16,7 @@ Documentation: https://yassinos-coder.github.io/berth/
 
 ## What it does
 
-- **Deploy from GitHub** - push to deploy. Auto-detects Dockerfile, else builds with Nixpacks. Live build logs.
+- **Deploy from GitHub** - push to deploy. Auto-detects Dockerfile, else builds with Railpack. Live build logs.
 - **One-click services** - databases (Postgres, Redis, MySQL), object storage (MinIO), templates, or any Docker image.
 - **Resource control** - set CPU cores, RAM, and priority (`cpu-shares`) per service.
 - **Fleet management** - one panel manages many of your servers. Add a server with one command.
@@ -70,7 +70,7 @@ berth/
 | Panel API | NestJS (TypeScript) |
 | UI | React + TypeScript |
 | Panel DB | PostgreSQL |
-| Builds | Dockerfile if present, else Nixpacks |
+| Builds | Dockerfile if present, else Railpack |
 | Transport | WebSocket over mTLS, agent-initiated |
 
 ## V1 scope

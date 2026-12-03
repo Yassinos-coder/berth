@@ -1,4 +1,4 @@
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 export const MIN_SUPPORTED_AGENT_PROTOCOL = 1;
 
 export interface ReplicaPolicy {
@@ -77,7 +77,7 @@ export type ServiceSource =
   | { kind: 'git'; repo: string; branch: string; build: BuildConfig };
 
 export interface BuildConfig {
-  builder: 'auto' | 'nixpacks' | 'dockerfile';
+  builder: 'auto' | 'railpack' | 'nixpacks' | 'dockerfile';
   dockerfilePath?: string;
   buildArgs?: Record<string, string>;
   rootDirectory?: string;

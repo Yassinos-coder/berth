@@ -5,20 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.20.0] - 2026-12-03
+
+### Added
+
+- **Railpack builds.** Repositories without a Dockerfile are now built with [Railpack](https://railpack.com), which supports current Node versions. A Railpack builder can also be chosen explicitly. `RAILPACK_*` variables configure it, and `VITE_*` and `RAILPACK_*` values reach the build as secrets.
+- `apps/berth-agent/install-builders.sh` installs Docker buildx and a pinned, checksum-verified Railpack. The installer and `berth-update` both run it.
+- **Graceful shutdown.** A per-service "Let the old version finish its work" setting (0 to 2 hours). After a zero-downtime deploy the old version is no longer killed at once: it keeps running until it exits or the time is up, so long tasks such as live calls finish. Stopping and restarting a service wait the same way. Changing it does not redeploy. The panel and agent share it as `stopGracePeriodSeconds`; it is an additive protocol field, so older agents keep working and simply ignore it.
 
 ### Changed
 
+- Services set to Auto without a Dockerfile switch from Nixpacks to Railpack on their next build. If it fails, the previous version keeps running. Railpack does not read `nixpacks.toml`.
+- New installs no longer include Nixpacks. Services already set to Nixpacks keep using it where it is installed.
+- On Docker with the classic `overlay2` store, Railpack builds run in a dedicated BuildKit container, `berth-railpack`.
+- The agent protocol is now version 2. Update the panel first, then each remote agent by running the agent installer again.
+- `berth-update` restarts itself after fetching, so new update steps apply immediately from the following releases on.
 - Package installs skip any version published less than seven days ago (`bunfig.toml`), so a freshly hijacked release of a dependency cannot reach the build. Versions already in the lockfile are unaffected.
 - The CI workflows pin their GitHub Actions to exact commits, and the main CI workflow only has read access to the repository.
 - `bun run check` runs type-check, tests and build of every workspace in one command.
-
-
-### Changed
-
 - Nested rounded corners now share one centre: menu and select items, tab triggers and segmented controls use the parent radius minus its border and padding, so the gap around them is even.
-### Added
-- **Graceful shutdown.** A per-service "Let the old version finish its work" setting (0 to 2 hours). After a zero-downtime deploy the old version is no longer killed at once: it keeps running until it exits or the time is up, so long tasks such as live calls finish. Stopping and restarting a service wait the same way. Changing it does not redeploy. The panel and agent share it as `stopGracePeriodSeconds`; it is an additive protocol field, so older agents keep working and simply ignore it.
+
+### Fixed
+
+- The agent's systemd sandbox killed `nice`, which every Git build runs under, so builds failed on servers using the shipped unit file.
 
 ## [0.19.1] - 2026-11-17
 

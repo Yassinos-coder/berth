@@ -18,6 +18,11 @@ export function sourceSummary(source: ServiceSource): string {
 
 export function builderLabel(source: ServiceSource): string | null {
   if (source.kind !== 'git') return null;
-  const map = { auto: 'Auto (Nixpacks)', nixpacks: 'Nixpacks', dockerfile: 'Dockerfile' };
+  const map = {
+    auto: 'Auto (Railpack)',
+    railpack: 'Railpack',
+    nixpacks: 'Nixpacks',
+    dockerfile: 'Dockerfile',
+  };
   return map[source.build.builder];
 }

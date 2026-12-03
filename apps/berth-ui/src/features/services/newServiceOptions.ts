@@ -29,7 +29,7 @@ export const SOURCE_OPTIONS: SourceOption[] = [
   {
     id: 'git',
     title: 'GitHub Repository',
-    description: 'Build & deploy on push. Dockerfile or Nixpacks, CI/CD included.',
+    description: 'Build & deploy on push. Dockerfile or Railpack, CI/CD included.',
     icon: GithubIcon,
     kind: 'git',
   },

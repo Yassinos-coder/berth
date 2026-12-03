@@ -5,7 +5,7 @@ Native per-server daemon (Rust). Runs as **root via systemd** - the only compone
 Responsibilities:
 - Container lifecycle via Docker with resource limits (`--cpus`, `--memory`, `--cpu-shares`)
 - Reconciles actual Docker state to the desired `ServiceSpec[]` pushed by the panel
-- Builds images (Dockerfile / Nixpacks) and streams build logs
+- Builds images (Dockerfile / Railpack) and streams build logs
 - Streams container logs + metrics back to the panel
 - Manages the reverse proxy (Caddy) for app domains + automatic HTTPS
 - Dials **out** to the panel over WebSocket/mTLS (sidesteps NAT)
@@ -19,6 +19,7 @@ Not part of the Bun/Turborepo workspace - built with Cargo. Requires the Rust to
 
 Installer assets:
 - `install.sh` installs Docker, the Rust toolchain, build dependencies, the agent binary, `/etc/berth/agent.env`, and the `systemd` unit.
+- `install-builders.sh` installs Docker buildx and a pinned, checksum-verified Railpack; the installer and `berth-update` both run it.
 - `berth-agent.service` is the unit template the installer copies into `/etc/systemd/system/`.
 
 Typical usage on a server:

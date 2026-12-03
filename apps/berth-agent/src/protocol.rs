@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -108,6 +108,7 @@ fn is_false(value: &bool) -> bool {
 #[serde(rename_all = "lowercase")]
 pub enum BuilderKind {
     Auto,
+    Railpack,
     Nixpacks,
     Dockerfile,
 }

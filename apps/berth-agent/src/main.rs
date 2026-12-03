@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod backup;
+mod build_engine;
 mod config;
 mod crash_watch;
 mod docker;
@@ -10,6 +11,7 @@ mod exec;
 mod host;
 mod panel;
 mod protocol;
+mod railpack;
 mod sftpgo;
 mod telemetry;
 mod tls;

@@ -7,6 +7,7 @@ import type {
   ServiceSource,
   VolumeMount,
 } from '@berth/protocol';
+import { BuildConfigMapper } from './build-config.mapper';
 import { EnvReferenceResolver, ReferenceTarget } from './env-reference.resolver';
 import { ReconcileRepository, ServiceWithEnv } from './reconcile.repository';
 import { SecretCipher } from '../../common/crypto/secret-cipher.service';
@@ -29,12 +30,12 @@ export class ReconcilePlanner {
     private readonly sources: SourceIntegrationsService,
   ) {}
 
-  async desiredForServer(serverId: string): Promise<ServiceSpec[]> {
+  async desiredForServer(serverId: string, agentProtocol: number): Promise<ServiceSpec[]> {
     const services = await this.repository.servicesForServer(serverId);
     const targets = EnvReferenceResolver.index(
       services.map((service) => this.toReferenceTarget(service)),
     );
-    return Promise.all(services.map((service) => this.toSpec(service, targets)));
+    return Promise.all(services.map((service) => this.toSpec(service, targets, agentProtocol)));
   }
 
   proxyRoutesForServer(serverId: string): Promise<ProxyRoute[]> {
@@ -59,6 +60,7 @@ export class ReconcilePlanner {
   private async toSpec(
     service: ServiceWithEnv,
     targets: Map<string, ReferenceTarget>,
+    agentProtocol: number,
   ): Promise<ServiceSpec> {
     const env = service.envVars.map<ResolvedEnv>((envVar) => ({
       key: envVar.key,
@@ -70,7 +72,7 @@ export class ReconcilePlanner {
       id: service.id,
       name: service.name,
       serverId: service.serverId,
-      source: await this.toSource(service, env),
+      source: await this.toSource(service, env, agentProtocol),
       env,
       ports: this.toPorts(service),
       volumes: this.toVolumes(service),
@@ -141,22 +143,17 @@ export class ReconcilePlanner {
   private async toSource(
     service: ServiceWithEnv,
     env: ResolvedEnv[],
+    agentProtocol: number,
   ): Promise<ServiceSource> {
     if (service.sourceKind === 'git') {
-      const buildArgs = Object.fromEntries(
-        env
-          .filter(({ key }) => /^VITE_[A-Z0-9_]+$/.test(key))
-          .map(({ key, value }) => [key, value]),
-      );
       return {
         kind: 'git',
         repo: await this.cloneUrl(service.orgId, service.repo ?? ''),
         branch: service.branch ?? 'main',
         build: {
-          builder: service.builder ?? 'auto',
+          builder: BuildConfigMapper.builder(service.builder, agentProtocol),
           dockerfilePath: service.dockerfilePath ?? undefined,
-          buildArgs:
-            Object.keys(buildArgs).length > 0 ? buildArgs : undefined,
+          buildArgs: BuildConfigMapper.buildArgs(env),
           rootDirectory: service.rootDirectory ?? undefined,
           buildCommand: service.buildCommand ?? undefined,
           startCommand: service.startCommand ?? undefined,

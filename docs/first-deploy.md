@@ -16,7 +16,7 @@ Berth uses its own GitHub App, so no third party sees your code or tokens.
 
 ## 3. Create the service
 
-Choose **Deploy**, then **GitHub repository**. Pick the repository and branch. If the repo has a `Dockerfile`, Berth uses it. Otherwise Berth builds with Nixpacks.
+Choose **Deploy**, then **GitHub repository**. Pick the repository and branch. If the repo has a `Dockerfile`, Berth uses it. Otherwise Berth builds with Railpack.
 
 Set the port your app listens on, add environment variables, and optionally set CPU and memory limits. Defaults are conservative so one service cannot starve the server.
 

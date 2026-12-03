@@ -32,7 +32,7 @@ export interface UpdateServicePayload {
   buildCommand?: string;
   startCommand?: string;
   dockerfilePath?: string;
-  builder?: 'auto' | 'nixpacks' | 'dockerfile';
+  builder?: 'auto' | 'railpack' | 'nixpacks' | 'dockerfile';
   registryCredentialId?: string;
   targetPlatform?: 'linux/amd64' | 'linux/arm64';
   releaseCommand?: string;

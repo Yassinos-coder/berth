@@ -6,10 +6,12 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::mpsc;
 
+use crate::build_engine::{BuildEngine, InstalledBuilders, INSTALL_HINT};
 use crate::protocol::{
     FailedApply, PanelRoute, ProxyRoute, RegistryAuth, RestartPolicy, ServiceSource, ServiceSpec,
     ServiceState,
 };
+use crate::railpack::{Railpack, RailpackBuild, BUILT_IN_BUILDER, DEDICATED_BUILDER};
 
 pub const LABEL_MANAGED: &str = "berth.managed";
 pub const LABEL_SERVICE_ID: &str = "berth.service_id";
@@ -1207,6 +1209,7 @@ impl DockerReconciler {
         )
         .await;
         let _ = tokio::fs::remove_dir_all(build_work_dir(&spec.id)).await;
+        let _ = tokio::fs::remove_dir_all(build_meta_dir(&spec.id)).await;
 
         match result {
             Ok(outcome) => outcome,
@@ -1317,47 +1320,83 @@ impl DockerReconciler {
             .unwrap_or(work.clone());
         let image = format!("berth-build-{}:{}", spec.id, spec_hash);
         let dockerfile = build.dockerfile_path.as_deref().unwrap_or("Dockerfile");
-        let use_docker = matches!(build.builder, crate::protocol::BuilderKind::Dockerfile)
-            || (matches!(build.builder, crate::protocol::BuilderKind::Auto)
-                && root.join(dockerfile).exists());
-        let mut command = if use_docker {
-            emit_build_line(build_log, &spec.id, "==> Building with Dockerfile");
-            let mut command = niced_command(&self.docker_bin);
-            // Layers are keyed by content, so a pushed change always rebuilds
-            // the affected layers. --pull keeps base images fresh; an explicit
-            // Redeploy additionally drops the layer cache for a clean build.
-            command.args(["build", "--pull", "--progress=plain"]);
-            if clean {
-                command.arg("--no-cache");
-            }
-            command.args(["-t", &image, "-f", dockerfile]);
-            if let Some(platform) = &spec.target_platform {
-                command.args(["--platform", platform]);
-            }
-            if let Some(args) = &build.build_args {
-                for (key, value) in args {
-                    command.args(["--build-arg", &format!("{key}={value}")]);
+        let railpack_version = installed_railpack_version().await;
+        let engine = BuildEngine::select(
+            &build.builder,
+            root.join(dockerfile).exists(),
+            InstalledBuilders {
+                railpack: railpack_version.is_some(),
+                nixpacks: succeeds("nixpacks", &["--version"]).await,
+            },
+        )?;
+        let (success, log) = match engine {
+            BuildEngine::Dockerfile => {
+                emit_build_line(build_log, &spec.id, "==> Building with Dockerfile");
+                let mut command = niced_command(&self.docker_bin);
+                // Layers are keyed by content, so a pushed change always rebuilds
+                // the affected layers. --pull keeps base images fresh; an explicit
+                // Redeploy additionally drops the layer cache for a clean build.
+                command.args(["build", "--pull", "--progress=plain"]);
+                if clean {
+                    command.arg("--no-cache");
                 }
+                command.args(["-t", &image, "-f", dockerfile]);
+                if let Some(platform) = &spec.target_platform {
+                    command.args(["--platform", platform]);
+                }
+                if let Some(args) = &build.build_args {
+                    for (key, value) in args {
+                        command.args(["--build-arg", &format!("{key}={value}")]);
+                    }
+                }
+                command.arg(".").current_dir(&root);
+                run_streamed(command, &spec.id, build_log).await?
             }
-            command.arg(".");
-            command
-        } else {
-            emit_build_line(build_log, &spec.id, "==> Building with Nixpacks");
-            let mut command = niced_command("nixpacks");
-            command.args(["build", ".", "--name", &image]);
-            if clean {
-                command.arg("--no-cache");
+            BuildEngine::Railpack => {
+                emit_build_line(build_log, &spec.id, "==> Building with Railpack");
+                let meta = build_meta_dir(&spec.id);
+                tokio::fs::create_dir_all(&meta).await?;
+                let request = RailpackBuild {
+                    service_id: &spec.id,
+                    spec_hash,
+                    image: &image,
+                    plan: &meta.join("plan.json"),
+                    info: &meta.join("info.json"),
+                    build_command: build.build_command.as_deref(),
+                    start_command: build.start_command.as_deref(),
+                    platform: spec.target_platform.as_deref(),
+                    clean,
+                    variables: build.build_args.as_ref(),
+                };
+                // select() only returns Railpack when a version was read.
+                let version = railpack_version.ok_or("Railpack version unavailable")?;
+                self.run_railpack(&request, &version, &root, build_log)
+                    .await?
             }
-            if let Some(cmd) = build.build_command.as_deref() {
-                command.args(["--build-cmd", cmd]);
+            BuildEngine::Nixpacks | BuildEngine::NixpacksFallback => {
+                if engine == BuildEngine::NixpacksFallback {
+                    emit_build_line(
+                        build_log,
+                        &spec.id,
+                        "==> Railpack is not installed on this server yet; using Nixpacks",
+                    );
+                }
+                emit_build_line(build_log, &spec.id, "==> Building with Nixpacks");
+                let mut command = niced_command("nixpacks");
+                command.args(["build", ".", "--name", &image]);
+                if clean {
+                    command.arg("--no-cache");
+                }
+                if let Some(cmd) = build.build_command.as_deref() {
+                    command.args(["--build-cmd", cmd]);
+                }
+                if let Some(cmd) = build.start_command.as_deref() {
+                    command.args(["--start-cmd", cmd]);
+                }
+                command.current_dir(&root);
+                run_streamed(command, &spec.id, build_log).await?
             }
-            if let Some(cmd) = build.start_command.as_deref() {
-                command.args(["--start-cmd", cmd]);
-            }
-            command
         };
-        command.current_dir(&root);
-        let (success, log) = run_streamed(command, &spec.id, build_log).await?;
         let _ = tokio::fs::remove_dir_all(&work).await;
         if !success {
             return Err(format!(
@@ -1368,6 +1407,47 @@ impl DockerReconciler {
         }
         emit_build_line(build_log, &spec.id, "==> Build finished");
         Ok(image)
+    }
+
+    async fn run_railpack(
+        &self,
+        request: &RailpackBuild<'_>,
+        version: &str,
+        root: &std::path::Path,
+        build_log: Option<&BuildLogSink>,
+    ) -> AgentResult<(bool, String)> {
+        let mut prepare = niced_command("railpack");
+        prepare.args(request.prepare_args()?).current_dir(root);
+        let (planned, log) = run_streamed(prepare, request.service_id, build_log).await?;
+        if !planned {
+            return Ok((false, log));
+        }
+        let builder = self.ensure_railpack_builder().await?;
+        let mut command = niced_command(&self.docker_bin);
+        command
+            .args(request.buildx_args(builder, version))
+            .envs(request.secret_env())
+            .current_dir(root);
+        run_streamed(command, request.service_id, build_log).await
+    }
+
+    async fn ensure_railpack_builder(&self) -> AgentResult<&'static str> {
+        if !succeeds(&self.docker_bin, &["buildx", "version"]).await {
+            return Err(format!("docker buildx is not installed: {INSTALL_HINT}").into());
+        }
+        let status = self
+            .docker(&["info", "--format", "{{json .DriverStatus}}"])
+            .await?;
+        if Railpack::uses_containerd_store(&status) {
+            return Ok(BUILT_IN_BUILDER);
+        }
+        if succeeds(&self.docker_bin, &["buildx", "inspect", DEDICATED_BUILDER]).await {
+            return Ok(DEDICATED_BUILDER);
+        }
+        let args = Railpack::create_builder_args();
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        self.docker(&args).await?;
+        Ok(DEDICATED_BUILDER)
     }
 
     async fn prune_build_artifacts(&self, service_id: &str) {
@@ -1397,6 +1477,12 @@ impl DockerReconciler {
         }
         let _ = Command::new(&self.docker_bin)
             .args(["builder", "prune", "-f", "--filter", BUILD_CACHE_MAX_AGE])
+            .output()
+            .await;
+        // Fails harmlessly on servers that never needed the dedicated builder.
+        let _ = Command::new(&self.docker_bin)
+            .args(["buildx", "prune", "--builder", DEDICATED_BUILDER])
+            .args(["-f", "--filter", BUILD_CACHE_MAX_AGE])
             .output()
             .await;
     }
@@ -1575,6 +1661,28 @@ const DEFAULT_MIN_BUILD_FREE_GB: f64 = 3.0;
 
 fn build_work_dir(service_id: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(format!("berth-build-{service_id}"))
+}
+
+/// Railpack plan files live outside the checkout so they never enter the image.
+fn build_meta_dir(service_id: &str) -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("berth-railpack-{service_id}"))
+}
+
+async fn succeeds(program: &str, args: &[&str]) -> bool {
+    Command::new(program)
+        .args(args)
+        .output()
+        .await
+        .is_ok_and(|output| output.status.success())
+}
+
+async fn installed_railpack_version() -> Option<String> {
+    let output = Command::new("railpack")
+        .arg("--version")
+        .output()
+        .await
+        .ok()?;
+    Railpack::parse_version(&String::from_utf8_lossy(&output.stdout))
 }
 
 fn build_timeout() -> Duration {
@@ -2549,5 +2657,105 @@ mod failure_tests {
         let (service_id, line) = rx.try_recv().expect("a build log line");
         assert_eq!(service_id, "svc");
         assert!(line.contains("image not found"));
+    }
+}
+
+#[cfg(test)]
+mod service_unit_tests {
+    // Builds run through `nice`. The unit denies @resources, which includes
+    // setpriority, so without re-allowing it systemd kills every build.
+    #[test]
+    fn the_sandbox_lets_builds_lower_their_priority() {
+        let unit = include_str!("../berth-agent.service");
+        let denied = unit
+            .find("SystemCallFilter=~@privileged @resources")
+            .expect("resource syscalls are denied");
+        let allowed = unit
+            .find("\nSystemCallFilter=setpriority")
+            .expect("setpriority is allowed again");
+        assert!(allowed > denied, "a later line is what overrides the deny list");
+    }
+}
+
+#[cfg(test)]
+mod railpack_build_tests {
+    use super::*;
+    use serde_json::json;
+
+    // Needs Linux with Docker, buildx, git and Railpack:
+    //   cargo test builds_a_git_service_with_railpack -- --ignored
+    #[tokio::test]
+    #[ignore = "needs Docker, buildx and Railpack"]
+    async fn builds_a_git_service_with_railpack() {
+        let repo = std::env::temp_dir().join("berth-railpack-fixture");
+        let _ = std::fs::remove_dir_all(&repo);
+        std::fs::create_dir_all(&repo).unwrap();
+        std::fs::write(
+            repo.join("package.json"),
+            r#"{"name":"fixture","engines":{"node":"26"},"scripts":{"start":"node server.js"}}"#,
+        )
+        .unwrap();
+        std::fs::write(repo.join("server.js"), "console.log('up')").unwrap();
+        std::fs::write(
+            repo.join("build.js"),
+            "require('fs').writeFileSync('probe.txt', process.env.VITE_PROBE ?? 'missing')",
+        )
+        .unwrap();
+        for args in [
+            &["init", "-q", "-b", "main"][..],
+            &["add", "."],
+            &[
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@localhost",
+                "commit",
+                "-qm",
+                "init",
+            ],
+        ] {
+            let status = std::process::Command::new("git")
+                .args(args)
+                .current_dir(&repo)
+                .status()
+                .unwrap();
+            assert!(status.success());
+        }
+        let spec: ServiceSpec = serde_json::from_value(json!({
+            "id": "e2e", "name": "fixture", "serverId": "srv1",
+            "source": {
+                "kind": "git", "repo": repo.to_str().unwrap(), "branch": "main",
+                "build": {
+                    "builder": "auto",
+                    "buildArgs": { "VITE_PROBE": "real value, with = and spaces" },
+                    "buildCommand": "node build.js"
+                }
+            },
+            "env": [], "ports": [], "volumes": [],
+            "resources": { "cpuCores": 1.0, "memoryMb": 512 },
+            "healthCheck": null, "restartPolicy": "always", "replicas": 1, "templateKind": null
+        }))
+        .unwrap();
+        let docker = DockerReconciler::new("docker".to_string());
+        let (sink, mut lines) = mpsc::unbounded_channel();
+
+        let result = docker
+            .build_git_source(&spec, "e2ehash", true, Some(&sink))
+            .await;
+
+        while let Ok((_, line)) = lines.try_recv() {
+            println!("{line}");
+        }
+        let image = result.expect("build succeeds");
+        let output = std::process::Command::new("docker")
+            .args(["run", "--rm", "--entrypoint", "sh", &image, "-c"])
+            .arg("cat /app/probe.txt; echo; node --version")
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&output.stdout);
+        println!("{text}");
+        assert!(text.starts_with("real value, with = and spaces"), "{text}");
+        assert!(text.contains("v26."), "{text}");
+        assert!(!build_meta_dir("e2e").exists());
     }
 }

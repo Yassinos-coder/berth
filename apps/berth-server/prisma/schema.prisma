@@ -54,6 +54,7 @@ enum SourceKind {
 
 enum Builder {
   auto
+  railpack
   nixpacks
   dockerfile
 }
