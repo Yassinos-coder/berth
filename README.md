@@ -8,7 +8,7 @@ Install a panel on your VPS, connect GitHub, and deploy apps, databases, and ser
 curl -fsSL https://yassinos-coder.github.io/berth/install.sh | sudo bash
 ```
 
-Then open `http://<your-server-ip>:3000`, create your admin account, connect GitHub, and berth your first service.
+Then open `http://<your-server-ip>:3000`, create your admin account with the setup key the installer printed, connect GitHub, and berth your first service.
 
 Documentation: https://yassinos-coder.github.io/berth/
 

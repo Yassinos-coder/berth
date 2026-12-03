@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -26,6 +27,7 @@ import { RegisterDto } from '../dto/register.dto';
 import { LoginDto } from '../dto/login.dto';
 import { MfaVerifyDto } from '../dto/mfa-verify.dto';
 import { RecoveryCodeGenerator } from '../utils/recovery-code.util';
+import { SetupKeyValidator } from '../validators/setup-key.validator';
 import type { JwtPayload, MfaChallengePayload } from '../../common/interfaces';
 import type {
   ActiveSessionDto,
@@ -65,6 +67,7 @@ export class AuthService {
     const disk = HostDiskUtil.read('/');
     return {
       needsSetup: true,
+      setupKeyRequired: SetupKeyValidator.isRequired(...this.setupKeyConfig()),
       hostDisk: disk ? { ...disk, suggestedBudgetGb: HostDiskUtil.suggestBudgetGb(disk) } : null,
     };
   }
@@ -80,6 +83,8 @@ export class AuthService {
     if (existing > 0) {
       throw new BadRequestException('Setup already completed — sign in instead');
     }
+    const keyProblem = SetupKeyValidator.error(dto.setupKey, ...this.setupKeyConfig());
+    if (keyProblem) throw new ForbiddenException(keyProblem);
     if (dto.storageBudgetGb !== undefined) {
       const problem = StorageBudgetValidator.budgetError(
         dto.storageBudgetGb,
@@ -97,6 +102,13 @@ export class AuthService {
     });
     await this.provisionLocalServer(user.orgId, dto.storageBudgetGb);
     return this.buildSession(user, context);
+  }
+
+  private setupKeyConfig(): [expected: string, isProduction: boolean] {
+    return [
+      this.configService.get<string>('setupKey') ?? '',
+      this.configService.get<string>('nodeEnv') === 'production',
+    ];
   }
 
   private async provisionLocalServer(orgId: string, storageBudgetGb?: number): Promise<void> {

@@ -15,6 +15,7 @@ export interface SessionDto {
 
 export interface SetupStateDto {
   needsSetup: boolean;
+  setupKeyRequired?: boolean;
   hostDisk?: { totalGb: number; freeGb: number; suggestedBudgetGb: number } | null;
 }
 

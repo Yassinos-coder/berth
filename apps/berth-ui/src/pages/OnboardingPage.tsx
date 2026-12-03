@@ -9,6 +9,7 @@ import { StorageStep } from '@/features/onboarding/components/StorageStep';
 import { AdvisorStep } from '@/features/onboarding/components/AdvisorStep';
 import { AdvisorDraftRules, type AdvisorDraft } from '@/features/advisor/advisorDraft';
 import { advisorService } from '@/services/advisorService';
+import { ApiError } from '@/services/baseApiClient';
 import { notify } from '@/lib/toast';
 import { StepIndicator } from '@/features/onboarding/components/StepIndicator';
 import {
@@ -36,11 +37,13 @@ export function OnboardingPage() {
   const [step, setStep] = useState(0);
   const [advisor, setAdvisor] = useState<AdvisorDraft>(() => AdvisorDraftRules.initial());
   const hostDisk = setup.data?.hostDisk;
+  const setupKeyRequired = Boolean(setup.data?.setupKeyRequired);
 
   const form = useForm<OnboardingValues>({
     resolver: zodResolver(onboardingSchema),
     mode: 'onTouched',
     defaultValues: {
+      setupKey: '',
       name: '',
       email: '',
       password: '',
@@ -62,6 +65,10 @@ export function OnboardingPage() {
     const fields = step === 0 ? ACCOUNT_FIELDS : STORAGE_FIELDS;
     const valid = await form.trigger([...fields]);
     if (!valid) return;
+    if (step === 0 && setupKeyRequired && !form.getValues('setupKey').trim()) {
+      form.setError('setupKey', { message: 'Enter the setup key' });
+      return;
+    }
     if (step === 1 && budgetTooBig(form.getValues('storageBudgetGb'))) {
       form.setError('storageBudgetGb', { message: `This server has ${hostDisk?.freeGb} GB free.` });
       return;
@@ -77,7 +84,14 @@ export function OnboardingPage() {
       return;
     }
     if (AdvisorDraftRules.error(advisor, false)) return;
-    registerAdmin.mutate(values, {
+    const { setupKey, ...account } = values;
+    registerAdmin.mutate(setupKey ? values : account, {
+      onError: (error) => {
+        // 403 is the panel refusing the setup key, which is entered on the first step.
+        if (!(error instanceof ApiError) || error.status !== 403) return;
+        setStep(0);
+        form.setError('setupKey', { message: error.message });
+      },
       onSuccess: () => {
         if (!advisor.enabled) return;
         advisorService.updateSettings(AdvisorDraftRules.toPayload(advisor)).catch((error: Error) =>
@@ -114,7 +128,7 @@ export function OnboardingPage() {
         className="space-y-6"
         noValidate
       >
-        {step === 0 ? <AccountStep form={form} /> : null}
+        {step === 0 ? <AccountStep form={form} setupKeyRequired={setupKeyRequired} /> : null}
         {step === 1 ? <StorageStep form={form} hostDisk={hostDisk} /> : null}
         {step === 2 ? <AdvisorStep draft={advisor} onChange={setAdvisor} error={advisorError} /> : null}
 

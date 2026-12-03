@@ -39,7 +39,7 @@ On a fresh Ubuntu, Debian or Amazon Linux server:
 curl -fsSL https://yassinos-coder.github.io/berth/install.sh | sudo bash
 ```
 
-Then open `http://<your-server-ip>:3000`, create your admin account, and deploy. The [installation guide](/installation) covers requirements, what the script does, and how to update.
+Then open `http://<your-server-ip>:3000`, create your admin account with the setup key the installer printed, and deploy. The [installation guide](/installation) covers requirements, what the script does, and how to update.
 
 ::: warning Alpha
 Berth is in alpha. The core deploy loop works on real servers, and the current work is hardening. Read [the roadmap](/roadmap-v1) before relying on it for production.

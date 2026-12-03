@@ -11,6 +11,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Response, Request, CookieOptions } from 'express';
+import { RateLimit } from 'nestjs-shield';
 import { AuthService } from '../services/auth.service';
 import { RegisterDto } from '../dto/register.dto';
 import { LoginDto } from '../dto/login.dto';
@@ -94,6 +95,8 @@ export class AuthController {
   }
 
   @Public()
+  // Its own bucket: the default one is keyed by IP alone and shared with every route.
+  @RateLimit({ limit: 10, ttl: 60_000, keyBy: (req) => `register:${req.ip ?? ''}` })
   @Post('register')
   async register(
     @Body() dto: RegisterDto,

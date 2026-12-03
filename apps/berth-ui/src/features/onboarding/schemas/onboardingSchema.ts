@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 export const accountSchema = z.object({
+  // Whether it is required depends on the panel, so the page checks that.
+  setupKey: z.string().trim().max(64, 'That is longer than a setup key'),
   name: z.string().min(2, 'Enter your name'),
   email: z.string().email('Enter a valid email'),
   password: z.string().min(8, 'Use at least 8 characters'),
@@ -14,5 +16,5 @@ export const onboardingSchema = accountSchema.extend({
 
 export type OnboardingValues = z.infer<typeof onboardingSchema>;
 
-export const ACCOUNT_FIELDS = ['name', 'email', 'password'] as const;
+export const ACCOUNT_FIELDS = ['setupKey', 'name', 'email', 'password'] as const;
 export const STORAGE_FIELDS = ['storageBudgetGb'] as const;

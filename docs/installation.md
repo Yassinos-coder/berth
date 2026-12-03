@@ -41,7 +41,18 @@ Piping a script into a root shell is a trust decision. You can read it first at 
 
 ## Create your admin account
 
-When the installer finishes, it prints a URL. Open `http://<your-server-ip>:3000` and create the admin account. That account owns the panel.
+When the installer finishes, it prints a URL and a setup key:
+
+```text
+Open       http://203.0.113.10:3000
+Setup key  7f3a-91c2-d84e-0b6f
+```
+
+Open the URL, paste the key and create the admin account. That account owns the panel. The key stops anyone else who finds a freshly installed panel from claiming it, and it has no use once the account exists.
+
+To see the key again, run `sudo grep SETUP_KEY /opt/berth/.env` on the server.
+
+The dashboard is served over plain HTTP until you put it behind HTTPS, so create the account from a network you trust.
 
 ## Add another server
 
@@ -69,6 +80,7 @@ Back up your database before major upgrades, and upgrade the panel before the ag
 
 | Symptom | Try |
 | --- | --- |
+| The setup screen rejects the key | Run `sudo grep SETUP_KEY /opt/berth/.env` and paste that value. If nothing is printed, run `sudo berth-update`. |
 | The dashboard does not load | Check that port 3000 is open in your provider's firewall, then `docker ps` on the server. |
 | A server stays "enrolling" | The token expired. Use **Regenerate token** and run the new command. |
 | An agent keeps reconnecting | See [agent incident response](/operations#agent-incident-response). |

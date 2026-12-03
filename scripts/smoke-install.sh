@@ -27,8 +27,11 @@ wait_for() {
 panel_up() { curl -fsS "$BASE/auth/setup-state" | jq -e '.needsSetup == true'; }
 wait_for "panel answers" 60 panel_up
 
+ENV_FILE="$([ -f .env ] && echo .env || echo /opt/berth/.env)"
+SETUP_KEY="$(sudo bash "$(dirname "$0")/setup-key.sh" show "$ENV_FILE")"
+[ -n "$SETUP_KEY" ] || { echo "the installer wrote no setup key"; exit 1; }
 api POST /auth/register \
-  -d '{"name":"Smoke Admin","email":"smoke@example.com","password":"smoke-test-password"}' >/dev/null
+  -d "$(jq -n --arg key "$SETUP_KEY" '{name: "Smoke Admin", email: "smoke@example.com", password: "smoke-test-password", setupKey: $key}')" >/dev/null
 
 server_online() { api GET /servers | jq -e '.[0].status == "online"'; }
 wait_for "local agent online" 60 server_online

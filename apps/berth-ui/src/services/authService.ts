@@ -16,6 +16,7 @@ export interface Credentials {
 export interface RegisterPayload extends Credentials {
   name: string;
   storageBudgetGb?: number;
+  setupKey?: string;
 }
 
 export interface Session {

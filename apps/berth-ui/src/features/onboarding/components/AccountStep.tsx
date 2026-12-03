@@ -3,7 +3,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { OnboardingValues } from '@/features/onboarding/schemas/onboardingSchema';
 
-export function AccountStep({ form }: { form: UseFormReturn<OnboardingValues> }) {
+interface AccountStepProps {
+  form: UseFormReturn<OnboardingValues>;
+  setupKeyRequired: boolean;
+}
+
+export function AccountStep({ form, setupKeyRequired }: AccountStepProps) {
   const {
     register,
     formState: { errors },
@@ -11,6 +16,26 @@ export function AccountStep({ form }: { form: UseFormReturn<OnboardingValues> })
 
   return (
     <div className="space-y-4">
+      {setupKeyRequired ? (
+        <div className="space-y-2">
+          <Label htmlFor="setupKey">Setup key</Label>
+          <Input
+            id="setupKey"
+            className="font-mono"
+            placeholder="xxxx-xxxx-xxxx-xxxx"
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={Boolean(errors.setupKey)}
+            aria-describedby="setupKey-help"
+            {...register('setupKey')}
+          />
+          {errors.setupKey ? <p className="text-destructive text-xs">{errors.setupKey.message}</p> : null}
+          <p id="setupKey-help" className="text-muted-foreground text-xs">
+            The installer printed it when it finished. To see it again, run{' '}
+            <code className="font-mono break-all">sudo grep SETUP_KEY /opt/berth/.env</code> on your server.
+          </p>
+        </div>
+      ) : null}
       <div className="space-y-2">
         <Label htmlFor="name">Full name</Label>
         <Input

@@ -7,6 +7,8 @@ LOG="$(mktemp)"
 
 cd "$(dirname "$0")/../apps/berth-server"
 
+export BERTH_SETUP_KEY="smoke-0000-setup-key"
+
 node dist/main.js >"$LOG" 2>&1 &
 SERVER_PID=$!
 trap 'kill "$SERVER_PID" 2>/dev/null || true; rm -f "$LOG"' EXIT
@@ -41,7 +43,10 @@ call() {
 }
 expect() { [ "$1" = "$2" ] || { echo "FAIL $3: expected $2, got $1"; cat "$LOG" | tail -20; exit 1; }; }
 
-curl -fsS -c "$JAR" -H 'Content-Type: application/json' -H 'X-Berth-Client: smoke'   -d '{"name":"Smoke Admin","email":"smoke@example.com","password":"smoke-test-password"}' "$BASE/auth/register" >/dev/null
+ADMIN='"name":"Smoke Admin","email":"smoke@example.com","password":"smoke-test-password"'
+expect "$(call POST /auth/register "{$ADMIN}")" 403 "register without a setup key"
+expect "$(call POST /auth/register "{$ADMIN,\"setupKey\":\"wrong\"}")" 403 "register with a wrong setup key"
+curl -fsS -c "$JAR" -H 'Content-Type: application/json' -H 'X-Berth-Client: smoke' -d "{$ADMIN,\"setupKey\":\"$BERTH_SETUP_KEY\"}" "$BASE/auth/register" >/dev/null
 SERVER_ID="$(curl -fsS -b "$JAR" -H 'X-Berth-Client: smoke' -H 'Content-Type: application/json' -X POST "$BASE/servers/enroll" -d '{"name":"smoke"}' >/dev/null; curl -fsS -b "$JAR" "$BASE/servers" | json '[0].id')"
 
 SERVICE_BODY="{\"name\":\"smoke-app\",\"kind\":\"image\",\"serverId\":\"$SERVER_ID\",\"source\":{\"kind\":\"image\",\"image\":\"traefik/whoami\",\"tag\":\"latest\"},\"containerPort\":80,\"resources\":{\"cpuCores\":0.25,\"memoryMb\":64}}"

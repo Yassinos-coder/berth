@@ -15,6 +15,7 @@ export interface HostDiskInfo {
 
 export interface SetupState {
   needsSetup: boolean;
+  setupKeyRequired?: boolean;
   hostDisk?: HostDiskInfo | null;
 }
 

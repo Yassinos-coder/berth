@@ -10,6 +10,7 @@ export interface AppConfig {
   previousMasterKeys: string[];
   corsOrigin: string;
   localBootstrapToken: string;
+  setupKey: string;
   localHostname: string;
   caCertPath: string;
   caKeyPath: string;
@@ -47,6 +48,7 @@ export default (): AppConfig => ({
     .filter(Boolean),
   corsOrigin: process.env.BERTH_CORS_ORIGIN ?? 'http://localhost:3000',
   localBootstrapToken: process.env.BERTH_LOCAL_BOOTSTRAP ?? '',
+  setupKey: process.env.BERTH_SETUP_KEY ?? '',
   localHostname: process.env.BERTH_LOCAL_HOSTNAME ?? '',
   caCertPath: process.env.BERTH_CA_CERT_PATH ?? './certs/ca.pem',
   caKeyPath: process.env.BERTH_CA_KEY_PATH ?? './certs/ca-key.pem',

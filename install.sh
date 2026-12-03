@@ -2,7 +2,8 @@
 # Berth panel installer — turns a fresh Debian/Ubuntu or Amazon Linux/RHEL VPS
 # into a running panel. Safe to re-run.
 # Usage:  curl -fsSL https://yassinos-coder.github.io/berth/install.sh | sudo bash
-# The only manual step afterwards: open the printed URL and create your admin.
+# The only manual step afterwards: open the printed URL and create your admin
+# account with the printed setup key.
 set -uo pipefail
 
 REPO_URL_DEFAULT="https://github.com/Yassinos-coder/berth.git"
@@ -169,6 +170,24 @@ EOF
   chmod 0600 "$env_file"
 }
 
+ensure_setup_key() {
+  bash "$REPO_ROOT/scripts/setup-key.sh" ensure "$REPO_ROOT/.env"
+}
+
+# Printed straight to the terminal, never through step(), so it stays out of the log.
+print_next_step() {
+  printf '   Open       %shttp://%s:3000%s\n' "$C_CYAN" "$PUBLIC_IP" "$C_RESET"
+  if curl -fsS --max-time 8 http://127.0.0.1:3000/api/auth/setup-state 2>/dev/null |
+    grep -q '"needsSetup":false'; then
+    printf '\n   Sign in with your existing account.\n\n'
+    return 0
+  fi
+  printf '   Setup key  %s%s%s\n\n' \
+    "$C_BOLD" "$(bash "$REPO_ROOT/scripts/setup-key.sh" show "$REPO_ROOT/.env")" "$C_RESET"
+  printf '   Paste the key on the setup screen to create your admin account.\n'
+  printf '   The local server comes online automatically once you do.\n\n'
+}
+
 start_panel() {
   local commit
   docker network inspect berth >/dev/null 2>&1 || docker network create berth >/dev/null
@@ -249,15 +268,14 @@ main() {
   step "Fetching Berth"                                 fetch_repo
   detect_ip
   step "Generating configuration"                       generate_env
+  step "Preparing the setup key"                        ensure_setup_key
   step "Building & starting the panel (a few minutes)"  start_panel
   step "Waiting for the panel to come online"           wait_for_ca
   step "Installing & enrolling the local agent"         install_local_agent
   step "Installing update helpers"                      install_update_helpers
 
   printf '\n %s%s✓ Berth is up!%s\n\n' "$C_BOLD" "$C_GREEN" "$C_RESET"
-  printf '   Open  %shttp://%s:3000%s  and create your admin account.\n' \
-    "$C_CYAN" "$PUBLIC_IP" "$C_RESET"
-  printf '   The local server comes online automatically once you do.\n\n'
+  print_next_step
 }
 
 main "$@"

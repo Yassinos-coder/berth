@@ -126,4 +126,23 @@ test.describe('first-run setup', () => {
     await page.getByLabel('API URL').fill('https://llm.example.com/v1');
     await expect(page.getByLabel('API URL')).toHaveValue('https://llm.example.com/v1');
   });
+
+  test('asks for the setup key and sends it with the account', async ({ page }) => {
+    const calls = await mockApi(page, {
+      authenticated: false,
+      setup: { needsSetup: true, setupKeyRequired: true, hostDisk: HOST_DISK },
+    });
+    await page.goto('/setup');
+    await fillAccount(page);
+    await expect(page.getByText('Enter the setup key')).toBeVisible();
+
+    await page.getByLabel('Setup key').fill('7f3a-91c2-d84e-0b6f');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('button', { name: 'Create account' }).click();
+
+    await expect
+      .poll(() => calls.find((call) => call.method === 'POST' && call.path === '/auth/register')?.body)
+      .toMatchObject({ setupKey: '7f3a-91c2-d84e-0b6f' });
+  });
 });

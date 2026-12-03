@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.21.0] - 2026-12-03
+
+### Security
+
+- **Setup key.** Creating the first (owner) account now requires a key that only someone with access to the server can read. Before this, anyone who reached a freshly installed panel on port 3000 could claim it. Registration attempts are also limited to 10 a minute.
+
+### Added
+
+- The installer prints the setup key next to the panel address when it finishes, and the setup screen has a field for it. To see it again, run `sudo grep SETUP_KEY /opt/berth/.env` on the server.
+
+### Changed
+
+- In production, a panel with no setup key refuses to create the first account. `berth-update` adds a key to existing installs; if you have not created your account yet and updated from a release older than 0.20.0, run `berth-update` twice. Panels that already have an account are not affected.
+
 ## [0.20.0] - 2026-12-03
 
 ### Added

@@ -22,6 +22,9 @@ if [[ -z "${BERTH_UPDATE_RESTARTED:-}" ]]; then
   BERTH_UPDATE_RESTARTED=1 exec bash "$REPO_DIR/scripts/self-update.sh"
 fi
 
+# Panels installed before setup keys existed need one if no account was created yet.
+bash "$REPO_DIR/scripts/setup-key.sh" ensure "$REPO_DIR/.env"
+
 log "making sure nightly panel backups are set up"
 bash "$REPO_DIR/scripts/panel-backup.sh" install-timer || log "could not set up nightly backups (continuing)"
 

@@ -77,7 +77,7 @@ export interface MockOptions {
   proxyHosts?: unknown[];
   env?: unknown[];
   server?: Record<string, unknown>;
-  setup?: { needsSetup: boolean; hostDisk?: { totalGb: number; freeGb: number; suggestedBudgetGb: number } | null };
+  setup?: { needsSetup: boolean; setupKeyRequired?: boolean; hostDisk?: { totalGb: number; freeGb: number; suggestedBudgetGb: number } | null };
   channels?: unknown[];
   role?: string;
   environments?: unknown[];
