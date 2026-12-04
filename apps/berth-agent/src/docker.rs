@@ -2078,6 +2078,16 @@ fn build_caddy_config(proxies: &[ProxyRoute], panel: Option<&PanelRoute>) -> ser
         .collect();
 
     if let Some(panel) = panel {
+        // Both ports have explicit routes, so automatic HTTPS cannot insert this redirect.
+        routes.push(json!({
+            "match": [{ "host": [panel.domain], "protocol": "http" }],
+            "handle": [{
+                "handler": "static_response",
+                "status_code": 308,
+                "headers": { "Location": [format!("https://{}{{http.request.uri}}", panel.domain)] }
+            }],
+            "terminal": true
+        }));
         routes.push(json!({
             "match": [{ "host": [panel.domain] }],
             "handle": [{
@@ -2239,13 +2249,23 @@ mod caddy_config_tests {
 
     #[test]
     fn redirects_plain_http_panel_requests_before_proxying() {
-        let config = build_caddy_config(&[], Some(&PanelRoute { domain: "panel.example.com".into() }));
-        let routes = config["apps"]["http"]["servers"]["berth"]["routes"].as_array().unwrap();
+        let config = build_caddy_config(
+            &[],
+            Some(&PanelRoute {
+                domain: "panel.example.com".into(),
+            }),
+        );
+        let routes = config["apps"]["http"]["servers"]["berth"]["routes"]
+            .as_array()
+            .unwrap();
         assert_eq!(routes[0]["match"][0]["protocol"], "http");
         assert_eq!(routes[0]["match"][0]["host"][0], "panel.example.com");
         assert_eq!(handler(&config, 0)["handler"], "static_response");
         assert_eq!(handler(&config, 0)["status_code"], 308);
-        assert_eq!(handler(&config, 0)["headers"]["Location"][0], "https://panel.example.com{http.request.uri}");
+        assert_eq!(
+            handler(&config, 0)["headers"]["Location"][0],
+            "https://panel.example.com{http.request.uri}"
+        );
         assert_eq!(handler(&config, 1)["handler"], "reverse_proxy");
         assert!(routes[1]["match"][0].get("protocol").is_none());
     }

@@ -2,6 +2,7 @@
 
 ## Runtime reliability
 
+- [ ] Fix the existing Rust formatting baseline in `backup.rs`, `crash_watch.rs`, `docker.rs`, and other agent files so `cargo fmt --manifest-path apps/berth-agent/Cargo.toml --check` passes. Agent tests currently pass (92 passed, 2 existing ignored), and Clippy passes with `--all-targets -- -D warnings`.
 - [ ] Update Docker memory and memory-swap limits together when increasing a service's RAM, with regression coverage. The agent currently changes only memory, so Docker rejects increases above the old swap limit; the worker stayed at 4096 MB despite a reconciled 9216 MB target until both limits were updated manually.
 
 ## Security
