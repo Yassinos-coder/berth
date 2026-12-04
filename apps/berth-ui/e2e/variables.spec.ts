@@ -7,6 +7,33 @@ const ENV = [
 ];
 
 test.describe('variables as text', () => {
+  test('edits and imports variables when randomUUID is unavailable over HTTP', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(globalThis.crypto, 'randomUUID', { value: undefined, configurable: true });
+    });
+    const calls = await mockApi(page, { env: ENV });
+    await page.goto('/services/svc-web?tab=env');
+    await expect(page.getByLabel('Value for PORT')).toHaveValue('3000', { timeout: 3000 });
+    await page.getByRole('button', { name: 'Add Variable', exact: true }).click();
+    await page.getByLabel('Key for variable 3').fill('EXTRA');
+    await page.getByLabel('Value for EXTRA').fill('one');
+    await page.getByRole('button', { name: 'Paste .env' }).click();
+    await page.getByRole('dialog').getByRole('textbox', { name: 'Variables', exact: true }).fill('PASTED=two');
+    await page.getByRole('button', { name: 'Import Variables' }).click();
+    await expect(page.getByLabel('Value for PASTED')).toHaveValue('two');
+    await page.getByRole('button', { name: 'Edit as text' }).click();
+    await page.getByRole('textbox', { name: 'Variables as text' }).fill('PORT=8080\nAPI_TOKEN=********\nTEXT_VALUE=three');
+    await page.getByRole('button', { name: 'Apply changes' }).click();
+    await page.getByRole('button', { name: 'Save Variables', exact: true }).click();
+    await expect.poll(() => calls.find((call) => call.method === 'PUT' && call.path === '/services/svc-web/env')?.body).toEqual({
+      env: [
+        { key: 'PORT', value: '8080', isSecret: false },
+        { key: 'API_TOKEN', value: 'tok_live_123', isSecret: true },
+        { key: 'TEXT_VALUE', value: 'three', isSecret: false },
+      ],
+    });
+  });
+
   test('edits as .env, keeps secrets masked, and saves the result', async ({ page }) => {
     const calls = await mockApi(page, { env: ENV });
     await page.goto('/services/svc-web?tab=env');

@@ -20,12 +20,19 @@ interface EnvRow extends EnvVar {
   rowId: string;
 }
 
+let nextRowId = 0;
+
+// These IDs only identify local editor rows; setup over HTTP has no randomUUID.
+function createRowId(): string {
+  return `env-row-${nextRowId++}`;
+}
+
 function toRows(vars: EnvVar[]): EnvRow[] {
-  return vars.map((v) => ({ ...v, rowId: crypto.randomUUID() }));
+  return vars.map((v) => ({ ...v, rowId: createRowId() }));
 }
 
 function blankRow(): EnvRow {
-  return { key: '', value: '', isSecret: false, rowId: crypto.randomUUID() };
+  return { key: '', value: '', isSecret: false, rowId: createRowId() };
 }
 
 function Editor({ serviceId, initial }: { serviceId: string; initial: EnvVar[] }) {
@@ -57,7 +64,7 @@ function Editor({ serviceId, initial }: { serviceId: string; initial: EnvVar[] }
       for (const row of current) if (row.key.trim()) byKey.set(row.key, row);
       for (const v of vars) {
         const existing = byKey.get(v.key);
-        byKey.set(v.key, { ...v, rowId: existing?.rowId ?? crypto.randomUUID() });
+        byKey.set(v.key, { ...v, rowId: existing?.rowId ?? createRowId() });
       }
       return Array.from(byKey.values());
     });
