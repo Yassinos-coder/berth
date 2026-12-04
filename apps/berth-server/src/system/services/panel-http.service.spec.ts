@@ -61,6 +61,16 @@ describe('panel HTTP access', () => {
     await expect(service.update('org', false)).rejects.toThrow('HTTPS could not be verified');
     expect(repository.update).not.toHaveBeenCalled();
   });
+  it('rejects an oversized verification response without consuming it all', async () => {
+    const cancelled = vi.fn();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new ReadableStream({
+      start(controller) { controller.enqueue(new TextEncoder().encode('x'.repeat(2048))); },
+      cancel: cancelled,
+    }))));
+    await expect(service.update('org', false)).rejects.toThrow('HTTPS could not be verified');
+    expect(cancelled).toHaveBeenCalled();
+    expect(repository.update).not.toHaveBeenCalled();
+  });
   it('disables only after the configured HTTPS route proves this instance', async () => {
     const request = vi.fn(async (url: string) => {
       const target = new URL(url);
