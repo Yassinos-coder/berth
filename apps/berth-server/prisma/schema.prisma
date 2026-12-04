@@ -123,6 +123,7 @@ model Organization {
   alertDiskPct          Int     @default(90)
   alertMinutes          Int     @default(5)
   panelDomain          String?  @unique
+  panelHttpEnabled     Boolean  @default(true)
   advisorSettings      AdvisorSettings?
   advisorFindings      AdvisorFinding[]
   advisorRuns          AdvisorRun[]

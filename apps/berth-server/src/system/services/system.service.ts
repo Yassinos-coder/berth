@@ -100,11 +100,14 @@ export class SystemService {
     let organization: { panelDomain: string | null };
     try {
       organization = await this.prisma.organization.update({
-        where: { id: orgId },
+        where: { id: orgId, OR: [{ panelHttpEnabled: true }, { panelDomain: domain || null }] },
         data: { panelDomain: domain || null },
         select: { panelDomain: true },
       });
     } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+        throw new BadRequestException('Enable panel HTTP access before changing the HTTPS domain');
+      }
       if (
         error instanceof Prisma.PrismaClientKnownRequestError
         && error.code === 'P2002'

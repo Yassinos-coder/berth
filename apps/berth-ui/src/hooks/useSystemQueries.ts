@@ -56,12 +56,35 @@ export function usePanelDomain() {
   });
 }
 
+export function usePanelHttpSettings() {
+  return useQuery({
+    queryKey: ['system', 'panel-http-settings'],
+    queryFn: () => systemService.panelHttpSettings(),
+  });
+}
+
+export function useUpdatePanelHttpSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (enabled: boolean) => systemService.updatePanelHttpSettings(enabled),
+    onSuccess: (settings) => {
+      queryClient.setQueryData(['system', 'panel-http-settings'], settings);
+      notify.success(`HTTP access ${settings.enabled ? 'enabled' : 'disabled'}`);
+      if (!settings.enabled && window.location.protocol !== 'https:') {
+        window.location.assign(`https://${settings.domain}/settings`);
+      }
+    },
+    onError: (error) => notify.error('Could not update HTTP access', { description: error.message }),
+  });
+}
+
 export function useUpdatePanelDomain() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (domain: string) => systemService.updatePanelDomain(domain),
     onSuccess: (settings) => {
       queryClient.setQueryData(['system', 'panel-domain'], settings);
+      void queryClient.invalidateQueries({ queryKey: ['system', 'panel-http-settings'] });
       notify.success(
         settings.domain ? 'Panel domain configured' : 'Panel domain removed',
         settings.domain

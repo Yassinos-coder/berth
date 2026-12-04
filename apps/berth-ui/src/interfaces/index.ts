@@ -146,6 +146,10 @@ export interface PanelDomainSettings {
   domain: string;
 }
 
+export interface PanelHttpSettings extends PanelDomainSettings {
+  enabled: boolean;
+}
+
 export interface Connection {
   available: boolean;
   publicNetworking: boolean;

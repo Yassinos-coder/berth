@@ -1,5 +1,9 @@
 # TODO
 
+## Runtime reliability
+
+- [ ] Update Docker memory and memory-swap limits together when increasing a service's RAM, with regression coverage. The agent currently changes only memory, so Docker rejects increases above the old swap limit; the worker stayed at 4096 MB despite a reconciled 9216 MB target until both limits were updated manually.
+
 ## Security
 
 - [ ] Update the dependency paths that install `cross-spawn@7.0.6` to resolve the Windows command and argument injection advisories GHSA-ghv9-86vm-4v8m and GHSA-m6qr-m48x-3xhh, reported by `bun audit --audit-level high` on 2026-12-04.

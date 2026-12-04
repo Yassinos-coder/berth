@@ -14,6 +14,27 @@ server {
   resolver 127.0.0.11 valid=10s ipv6=off;
   set $server_upstream "server:${BERTH_SERVER_UPSTREAM_PORT}";
 
+  # Gate documents, assets and API equally; hiding only the login page leaves discovery open.
+  auth_request /_berth/panel-access;
+  error_page 403 = @hidden_panel;
+
+  location = /_berth/panel-access {
+    internal;
+    auth_request off;
+    proxy_pass http://$server_upstream/api/system/panel-http-access;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Berth-Ui-Peer $remote_addr;
+    proxy_set_header X-Berth-Forwarded-Proto $http_x_forwarded_proto;
+    proxy_set_header X-Berth-Forwarded-Host $host;
+  }
+
+  location @hidden_panel {
+    return 444;
+  }
+
   # Panel API — same origin as the UI so the session cookie stays first-party.
   # Upgrade/Connection headers are forwarded so WebSocket routes (agent-facing
   # channels and the browser exec terminal) survive this proxy hop.

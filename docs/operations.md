@@ -132,6 +132,18 @@ The owning operator should record:
 - recovery result
 - follow-up to prevent recurrence
 
+## Require HTTPS for the panel
+
+Configure the panel domain in Settings → Networking and open its HTTPS URL. Turn off **HTTP discoverability** to hide direct HTTP access to the panel, including pages, assets and the API. Owners and admins can change this setting. Berth verifies the certificate and a proof from this panel before disabling HTTP; failed verification keeps access enabled. Port 80 still serves HTTPS redirects and certificate renewal for configured domains.
+
+Re-enable HTTP before changing or removing the panel domain. For emergency recovery over SSH, run `sudo docker exec berth-postgres psql -U berth -d berth -c 'UPDATE "Organization" SET "panelHttpEnabled" = true;'` (adjust the container, role and database for a custom installation). No restart is required. This restores the panel setting; host firewall rules still apply.
+
+The migration adds a default-true boolean column without rewriting existing rows. If the application needs rollback, restore the previous application image and leave the additive column in place; do not reset the database.
+
+### Verify HTTP enforcement
+
+Run `python3 apps/berth-ui/scripts/verify-panel-http.py apps/berth-ui/nginx.conf.template --image <local-nginx-image>` on a Linux Docker host. It uses a disposable container with loopback listeners and a mock access decision, then removes it. Service tests separately verify trusted proxy hops, TLS proof, failure handling and settings updates.
+
 ## Support posture
 
 Berth is self-hosted. That means operators must be responsible for host-level hardening, backup strategy, and incident handling. The project should make that easier through clear documentation, but it cannot eliminate the need for basic infrastructure hygiene.

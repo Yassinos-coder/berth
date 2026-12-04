@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { AlertSettingsCard } from '@/features/alerts/AlertSettingsCard';
 import { BrowserNotificationsCard } from '@/features/browser-notifications/BrowserNotificationsCard';
 import { AdvisorSettingsCard } from '@/features/advisor/AdvisorSettingsCard';
+import { PanelHttpAccessCard } from '@/features/networking/PanelHttpAccessCard';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
@@ -36,6 +37,8 @@ import { useGithubStatus } from '@/hooks/useGithubQueries';
 import {
   useResourceSettings,
   usePanelDomain,
+  usePanelHttpSettings,
+  useUpdatePanelHttpSettings,
   useUpdatePanelDomain,
   useUpdateResourceSettings,
   useVersion,
@@ -53,6 +56,8 @@ export function SettingsPage() {
   const resourceSettings = useResourceSettings();
   const updateResourceSettings = useUpdateResourceSettings();
   const panelDomain = usePanelDomain();
+  const panelHttp = usePanelHttpSettings();
+  const updatePanelHttp = useUpdatePanelHttpSettings();
   const updatePanelDomain = useUpdatePanelDomain();
   const [domain, setDomain] = useState('');
   const canManageResources = user?.role === 'owner' || user?.role === 'admin';
@@ -119,6 +124,7 @@ export function SettingsPage() {
       />
 
       <Tabs defaultValue="general">
+        <div className="overflow-x-auto">
         <TabsList>
           <TabsTrigger value="general">General</TabsTrigger>
           <TabsTrigger value="integrations">Integrations</TabsTrigger>
@@ -133,6 +139,7 @@ export function SettingsPage() {
           <TabsTrigger value="audit">Audit</TabsTrigger>
           <TabsTrigger value="status">Status pages</TabsTrigger>
         </TabsList>
+        </div>
 
         <TabsContent value="general" className="mt-4 space-y-4">
           <Card>
@@ -359,6 +366,9 @@ export function SettingsPage() {
               ) : null}
             </CardContent>
           </Card>
+          <PanelHttpAccessCard settings={panelHttp.data} canManage={canManageResources}
+            pending={updatePanelHttp.isPending} error={panelHttp.isError}
+            onChange={(enabled) => updatePanelHttp.mutate(enabled)} />
         </TabsContent>
 
         <TabsContent value="account" className="mt-4">

@@ -1,6 +1,7 @@
 import { BaseApiClient } from '@/services/baseApiClient';
 import type {
   PanelDomainSettings,
+  PanelHttpSettings,
   ResourceSettings,
   SystemVersion,
 } from '@/interfaces';
@@ -26,6 +27,14 @@ class SystemService extends BaseApiClient {
 
   panelDomain(): Promise<PanelDomainSettings> {
     return this.get<PanelDomainSettings>('/panel-domain');
+  }
+
+  panelHttpSettings(): Promise<PanelHttpSettings> {
+    return this.get<PanelHttpSettings>('/panel-http-settings');
+  }
+
+  updatePanelHttpSettings(enabled: boolean): Promise<PanelHttpSettings> {
+    return this.patch<PanelHttpSettings>('/panel-http-settings', { enabled });
   }
 
   updatePanelDomain(domain: string): Promise<PanelDomainSettings> {

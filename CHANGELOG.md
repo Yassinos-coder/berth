@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.22.0] - 2026-12-04
+
+### Added
+
+- Settings → Networking has an HTTP discoverability switch. Owners and admins can require the configured HTTPS domain for the panel, including its login page, static assets and API.
+
+### Security
+
+- HTTP can be disabled only after a valid TLS connection proves the domain serves this panel. Forwarded HTTPS headers are trusted only through the UI and edge proxy containers. Domain changes require HTTP access to be restored first to prevent lockout.
+- Existing installations keep HTTP enabled. Disabling it moves an HTTP visitor to the secure panel while domain redirects and certificate renewal remain available.
+
+### Fixed
+
+- Settings tabs scroll within narrow screens instead of expanding the page horizontally.
+
 ## [0.21.2] - 2026-12-04
 
 ### Fixed

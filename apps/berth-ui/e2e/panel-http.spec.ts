@@ -53,6 +53,6 @@ test('viewer can inspect access on a narrow screen but cannot change it', async 
   await expect(toggle).toBeDisabled();
   await expect(page.getByRole('link', { name: 'Open secure panel' })).toHaveAttribute('href', 'https://panel.example.com/settings');
   await expect(page.getByRole('heading', { name: 'Panel access', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('panel-http-mobile.png'), fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
