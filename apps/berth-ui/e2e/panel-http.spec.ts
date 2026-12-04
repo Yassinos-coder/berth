@@ -39,3 +39,20 @@ test('verified disable sends the setting and moves an HTTP visitor to the secure
   await expect(page).toHaveURL('https://panel.example.com/settings');
   expect(body).toEqual({ enabled: false });
 });
+
+test('viewer can inspect access on a narrow screen but cannot change it', async ({ page }, testInfo) => {
+  await mockApi(page, { role: 'viewer' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/api/system/panel-http-settings', (route) => route.fulfill({
+    contentType: 'application/json', body: JSON.stringify({ enabled: false, domain: 'panel.example.com' }),
+  }));
+  await page.goto('/settings');
+  await page.getByRole('tab', { name: 'Networking' }).click();
+  const toggle = page.getByRole('switch', { name: 'HTTP discoverability' });
+  await expect(toggle).not.toBeChecked();
+  await expect(toggle).toBeDisabled();
+  await expect(page.getByRole('link', { name: 'Open secure panel' })).toHaveAttribute('href', 'https://panel.example.com/settings');
+  await expect(page.getByRole('heading', { name: 'Panel access', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('panel-http-mobile.png'), fullPage: true });
+});
