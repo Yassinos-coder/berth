@@ -59,6 +59,15 @@ export class TelemetryBuffer {
     return { cpuPct, memMb };
   }
 
+  /**
+   * Forgets the previous container's output once a new release takes over, so
+   * the live log shows only the current container. The build log is kept: it
+   * belongs to the release that just went live.
+   */
+  clearRuntimeLogs(serviceId: string): void {
+    this.logs.delete(serviceId);
+  }
+
   clear(serviceId: string): void {
     this.logs.delete(serviceId);
     this.buildLogs.delete(serviceId);

@@ -10,9 +10,10 @@ import {
 } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { DeploymentStatusBadge } from '@/components/shared/StatusBadge';
+import { DeploymentStatusBadge, ServiceStateBadge } from '@/components/shared/StatusBadge';
+import { ReleaseStatus, type ReleaseSignal } from '@/features/deployments/utils/releaseStatus';
 import { Format } from '@/lib/format';
-import type { Deployment } from '@/interfaces';
+import type { Deployment, ServiceState } from '@/interfaces';
 
 interface DeploymentsTableProps {
   deployments: Deployment[];
@@ -20,6 +21,13 @@ interface DeploymentsTableProps {
   onRollback?: (id: string) => void;
   onViewBuildLogs?: () => void;
   rollbackPendingId?: string;
+  /** Live state of the service, when the table belongs to a single service. */
+  serviceState?: ServiceState;
+}
+
+function ReleaseBadge({ signal }: { signal: ReleaseSignal }) {
+  if (signal.source === 'service') return <ServiceStateBadge state={signal.state} />;
+  return <DeploymentStatusBadge status={signal.status} />;
 }
 
 const TRIGGER_LABEL: Record<string, string> = {
@@ -35,7 +43,9 @@ export function DeploymentsTable({
   onRollback,
   onViewBuildLogs,
   rollbackPendingId,
+  serviceState,
 }: DeploymentsTableProps) {
+  const currentId = ReleaseStatus.currentId(deployments);
   return (
     <Table>
       <TableHeader>
@@ -70,7 +80,7 @@ export function DeploymentsTable({
               <TableCell className="text-sm">{dep.serviceName}</TableCell>
             ) : null}
             <TableCell>
-              <DeploymentStatusBadge status={dep.status} />
+              <ReleaseBadge signal={ReleaseStatus.signal(dep, currentId, serviceState)} />
             </TableCell>
             <TableCell>
               <Badge variant="outline" className="gap-1">

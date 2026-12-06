@@ -42,6 +42,15 @@ describe('TelemetryBuffer logs', () => {
     expect(buffer.getLogs('s').map((entry) => entry.ts)).toEqual([2, 5]);
   });
 
+  it('drops the previous container output when a new release goes live, keeping the build log', () => {
+    const buffer = new TelemetryBuffer();
+    buffer.appendLog('s', line(1, '==> Build started', 'build'));
+    buffer.appendLog('s', line(2, 'old container output'));
+    buffer.clearRuntimeLogs('s');
+    buffer.appendLog('s', line(3, 'new container output'));
+    expect(buffer.getLogs('s').map((entry) => entry.line)).toEqual(['==> Build started', 'new container output']);
+  });
+
   it('clears both buffers', () => {
     const buffer = new TelemetryBuffer();
     buffer.appendLog('s', line(1, 'x'));

@@ -265,6 +265,9 @@ export class AgentMessageHandler {
     state: string,
     deployed: boolean,
   ): Promise<void> {
+    // `deployed` means this reconcile cut traffic over to a new container, so
+    // the old container's output no longer belongs in the live log.
+    if (deployed) this.telemetry.clearRuntimeLogs(serviceId);
     await this.prisma.service.updateMany({
       where: { id: serviceId, serverId },
       data: { state: state as ServiceState },

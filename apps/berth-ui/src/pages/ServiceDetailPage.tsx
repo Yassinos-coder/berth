@@ -367,6 +367,7 @@ export function ServiceDetailPage() {
                       ) : (
                         <DeploymentsTable
                           deployments={deployments.data ?? []}
+                          serviceState={svc.state}
                           onViewBuildLogs={() =>
                             setSearchParams({ tab: 'logs', logs: 'build' })
                           }

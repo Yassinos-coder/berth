@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.22.2] - 2026-12-06
+
+### Fixed
+
+- The live log shows only the current container: output from the previous container is dropped when a new release goes live. The build log still starts fresh with each build.
+- The deployments table shows the service's own state for the current live release, so a crashed or unhealthy service is no longer labelled "Live" beside a "Crashed" header. Older and in-flight deployments keep their recorded status.
+
 ## [0.22.1] - 2026-12-04
 
 ### Fixed
