@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.22.4] - 2026-12-07
+
+### Fixed
+
+- A GitHub push no longer overwrites the container's state with "Building", so the overview and the service page stop disagreeing on every push. The deploy shows as its own badge next to the container state, as it already did for redeploys and rollbacks.
+
 ## [0.22.3] - 2026-12-07
 
 ### Added
