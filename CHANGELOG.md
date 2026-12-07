@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.22.5] - 2026-12-07
+
+### Fixed
+
+- The footer and Settings show the real Berth release. The version was read from the server app's own package.json, which stopped being bumped at 0.21.1, instead of the workspace root that each release updates.
+
 ## [0.22.4] - 2026-12-07
 
 ### Fixed

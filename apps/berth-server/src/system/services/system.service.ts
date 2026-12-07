@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AgentRegistry } from '../../agent-gateway/registry/agent-registry.service';
 import type { SystemVersionDto } from '../interfaces';
@@ -184,12 +184,24 @@ export class SystemService {
     }
   }
 
+  // Releases bump the workspace root package.json; the app's own package.json is not kept in step, so walk up from
+  // the working directory to the root (the one that declares workspaces) instead of reading the nearest file.
   private readVersion(): string {
+    let directory = process.cwd();
+    for (;;) {
+      const pkg = this.readPackage(resolve(directory, 'package.json'));
+      if (pkg?.workspaces) return pkg.version ?? '0.0.0';
+      const parent = dirname(directory);
+      if (parent === directory) return this.readPackage(resolve(process.cwd(), 'package.json'))?.version ?? '0.0.0';
+      directory = parent;
+    }
+  }
+
+  private readPackage(path: string): { version?: string; workspaces?: unknown } | null {
     try {
-      const pkg = readFileSync(resolve(process.cwd(), 'package.json'), 'utf8');
-      return (JSON.parse(pkg) as { version?: string }).version ?? '0.0.0';
+      return JSON.parse(readFileSync(path, 'utf8')) as { version?: string; workspaces?: unknown };
     } catch {
-      return '0.0.0';
+      return null;
     }
   }
 }
