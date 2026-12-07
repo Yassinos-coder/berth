@@ -40,6 +40,8 @@ const DEPLOYMENT_STATUS: Record<DeploymentStatus, Descriptor> = {
   canceled: { label: 'Canceled', variant: 'secondary', tone: 'muted' },
 };
 
+const REPLACED: Descriptor = { label: 'Replaced', variant: 'outline', tone: 'muted' };
+
 function render({ label, variant, tone, pulse }: Descriptor) {
   return (
     <Badge variant={variant} className="gap-1.5 py-1">
@@ -49,8 +51,24 @@ function render({ label, variant, tone, pulse }: Descriptor) {
   );
 }
 
-export function ServiceStateBadge({ state }: { state: ServiceState }) {
-  return render(SERVICE_STATE[state]);
+/**
+ * The container's state, plus the deploy in progress when there is one. Every
+ * view uses this, so the overview, the list and the service page always agree.
+ */
+export function ServiceStateBadge({
+  state,
+  activeDeployment,
+}: {
+  state: ServiceState;
+  activeDeployment?: DeploymentStatus;
+}) {
+  if (!activeDeployment) return render(SERVICE_STATE[state]);
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {render(SERVICE_STATE[state])}
+      {render(DEPLOYMENT_STATUS[activeDeployment])}
+    </span>
+  );
 }
 
 export function AgentStatusBadge({ status }: { status: AgentStatus }) {
@@ -59,4 +77,9 @@ export function AgentStatusBadge({ status }: { status: AgentStatus }) {
 
 export function DeploymentStatusBadge({ status }: { status: DeploymentStatus }) {
   return render(DEPLOYMENT_STATUS[status]);
+}
+
+/** An older release that went live and has since been replaced by a newer one. */
+export function ReplacedDeploymentBadge() {
+  return render(REPLACED);
 }

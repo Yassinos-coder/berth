@@ -1,4 +1,4 @@
-import { Server, Service } from '@prisma/client';
+import { Deployment, Server, Service } from '@prisma/client';
 import type { ServiceSource } from '@berth/protocol';
 import type { ServiceDto } from '../interfaces';
 import { ReplicaPolicyValidator } from '../validators/replica-policy.validator';
@@ -6,6 +6,7 @@ import { ReplicaPolicyValidator } from '../validators/replica-policy.validator';
 type ServiceWithServer = Service & {
   server: Pick<Server, 'name'>;
   environment?: { name: string } | null;
+  deployments?: Pick<Deployment, 'status'>[];
 };
 
 export class ServiceMapper {
@@ -18,6 +19,7 @@ export class ServiceMapper {
       name: service.name,
       kind: service.kind,
       state: service.state,
+      activeDeployment: service.deployments?.[0]?.status,
       serverId: service.serverId,
       serverName: service.server.name,
       source: ServiceMapper.toSource(service),

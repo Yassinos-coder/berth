@@ -62,7 +62,7 @@ export function ServiceCard({
               </p>
             </div>
           </div>
-          <ServiceStateBadge state={service.state} />
+          <ServiceStateBadge state={service.state} activeDeployment={service.activeDeployment} />
         </div>
 
         <p className="text-muted-foreground truncate font-mono text-xs">

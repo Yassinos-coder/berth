@@ -77,6 +77,8 @@ export interface Service {
   name: string;
   kind: ServiceKind;
   state: ServiceState;
+  /** Status of a deploy still in progress; the container state stays in `state`. */
+  activeDeployment?: DeploymentStatus;
   serverId: string;
   serverName: string;
   source: ServiceSource;

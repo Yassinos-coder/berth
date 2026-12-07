@@ -8,6 +8,13 @@ export interface GithubBranchDto {
   name: string;
 }
 
+export interface GithubCommitDto {
+  sha: string;
+  /** First line of the commit message. */
+  message: string;
+  author?: string;
+}
+
 export interface GithubStatusDto {
   configured: boolean;
   connected: boolean;

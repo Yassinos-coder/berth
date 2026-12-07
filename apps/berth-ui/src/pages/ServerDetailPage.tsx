@@ -189,7 +189,7 @@ export function ServerDetailPage() {
                             <span className="truncate text-sm font-medium">
                               {svc.name}
                             </span>
-                            <ServiceStateBadge state={svc.state} />
+                            <ServiceStateBadge state={svc.state} activeDeployment={svc.activeDeployment} />
                           </Link>
                         </li>
                       ))}

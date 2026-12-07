@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.22.3] - 2026-12-07
+
+### Added
+
+- Git services receive `BERTH_GIT_COMMIT_SHA`, the commit they are running (like Railway's `RAILWAY_GIT_COMMIT_SHA`), so apps can tag errors and logs with their release. A variable you set under the same name wins.
+
+### Fixed
+
+- Older deployments that went live are shown greyed out as "Replaced" instead of every row reading "Live". Only the current release shows the service's state, worked out per service on the all-deployments page too. Rollback is offered on replaced releases and not on the one already running.
+- The overview, the services list, the server page and the service page show the same status. Redeploys and rollbacks no longer overwrite the container's state with "Building" while the old version keeps serving. A deploy in progress appears as a second badge, next to the container's state, in every view.
+- Redeploy builds the commit the branch points at now, rather than the last commit Berth saw, and records it on its own row with the commit message, SHA and branch. If GitHub cannot be reached it still redeploys the last build. Rows with no commit are named after what started them ("First deploy", "Redeploy of the last build") instead of "Manual deploy".
+
 ## [0.22.2] - 2026-12-06
 
 ### Fixed

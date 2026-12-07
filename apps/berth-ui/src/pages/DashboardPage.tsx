@@ -126,7 +126,7 @@ export function DashboardPage() {
                           {svc.serverName}
                         </p>
                       </div>
-                      <ServiceStateBadge state={svc.state} />
+                      <ServiceStateBadge state={svc.state} activeDeployment={svc.activeDeployment} />
                     </Link>
                   </li>
                 ))}

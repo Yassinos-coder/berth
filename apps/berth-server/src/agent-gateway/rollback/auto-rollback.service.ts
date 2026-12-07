@@ -45,7 +45,7 @@ export class AutoRollbackService {
 
     await this.prisma.service.updateMany({
       where: { id: serviceId },
-      data: { rollbackCommitSha: target.commitSha, state: ServiceState.building },
+      data: { rollbackCommitSha: target.commitSha, state: ServiceState.starting },
     });
     await this.prisma.deployment.create({
       data: {

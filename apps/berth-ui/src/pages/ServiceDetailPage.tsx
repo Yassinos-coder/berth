@@ -164,7 +164,7 @@ export function ServiceDetailPage() {
               description={sourceSummary(svc.source)}
               actions={
                 <div className="flex flex-wrap items-center gap-2">
-                  <ServiceStateBadge state={svc.state} />
+                  <ServiceStateBadge state={svc.state} activeDeployment={svc.activeDeployment} />
                   <Button
                     variant="outline"
                     size="sm"

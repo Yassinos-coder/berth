@@ -9,6 +9,7 @@ import type {
 } from '@berth/protocol';
 import { BuildConfigMapper } from './build-config.mapper';
 import { EnvReferenceResolver, ReferenceTarget } from './env-reference.resolver';
+import { SystemEnv } from './system-env.util';
 import { ReconcileRepository, ServiceWithEnv } from './reconcile.repository';
 import { SecretCipher } from '../../common/crypto/secret-cipher.service';
 import { GithubAppService } from '../../github-app/github-app.service';
@@ -62,11 +63,14 @@ export class ReconcilePlanner {
     targets: Map<string, ReferenceTarget>,
     agentProtocol: number,
   ): Promise<ServiceSpec> {
-    const env = service.envVars.map<ResolvedEnv>((envVar) => ({
-      key: envVar.key,
-      value: EnvReferenceResolver.resolve(this.cipher.decrypt(envVar.value), targets),
-      isSecret: envVar.isSecret,
-    }));
+    const env = SystemEnv.withCommit(
+      service.envVars.map<ResolvedEnv>((envVar) => ({
+        key: envVar.key,
+        value: EnvReferenceResolver.resolve(this.cipher.decrypt(envVar.value), targets),
+        isSecret: envVar.isSecret,
+      })),
+      service.sourceKind === 'git' ? (service.rollbackCommitSha ?? service.specHash) : null,
+    );
 
     return {
       id: service.id,

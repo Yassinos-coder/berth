@@ -1,4 +1,4 @@
-import type { ServiceKind, ServiceState } from '@prisma/client';
+import type { DeploymentStatus, ServiceKind, ServiceState } from '@prisma/client';
 import type {
   DeployStrategy,
   ReplicaPolicy,
@@ -34,6 +34,8 @@ export interface ServiceDto {
   name: string;
   kind: ServiceKind;
   state: ServiceState;
+  /** Status of a deploy still in progress; the container state stays in `state`. */
+  activeDeployment?: DeploymentStatus;
   serverId: string;
   serverName: string;
   source: ServiceSource;

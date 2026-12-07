@@ -1,3 +1,4 @@
+import { GithubAppModule } from '../github-app/github-app.module';
 import { Module } from '@nestjs/common';
 import { ServicesController } from './controllers/services.controller';
 import { ServicesService } from './services/services.service';
@@ -20,6 +21,7 @@ import { RegistryCredentialsModule } from '../registry-credentials/registry-cred
     ActivityModule,
     AgentGatewayModule,
     RegistryCredentialsModule,
+    GithubAppModule,
   ],
   controllers: [ServicesController],
   providers: [

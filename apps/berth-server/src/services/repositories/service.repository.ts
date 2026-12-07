@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import {
   Builder,
+  Deployment,
+  DeploymentStatus,
   DeployStrategy,
   EnvVar,
   Prisma,
@@ -21,11 +23,20 @@ import type { ServiceMutationResult } from '../interfaces/service-mutation.inter
 type ServiceWithServer = Service & {
   server: Pick<Server, 'name'>;
   environment: { name: string } | null;
+  deployments: Pick<Deployment, 'status'>[];
 };
 
+// The newest unfinished deployment rides along so every view shows a deploy in
+// progress from the same row, instead of overwriting the container's state.
 const withServer = {
   server: { select: { name: true } },
   environment: { select: { name: true } },
+  deployments: {
+    where: { status: { in: [DeploymentStatus.queued, DeploymentStatus.building, DeploymentStatus.deploying] } },
+    orderBy: { createdAt: 'desc' },
+    take: 1,
+    select: { status: true },
+  },
 } satisfies Prisma.ServiceInclude;
 
 @Injectable()
@@ -328,6 +339,10 @@ export class ServiceRepository {
     });
     if (result.count === 0) return null;
     return this.findById(orgId, id);
+  }
+
+  async setSpecHash(orgId: string, id: string, specHash: string): Promise<void> {
+    await this.prisma.service.updateMany({ where: { id, orgId }, data: { specHash } });
   }
 
   updateStateWithCapacity(

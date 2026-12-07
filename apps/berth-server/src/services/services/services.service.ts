@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -33,6 +34,8 @@ import { DeployStrategyValidator } from '../validators/deploy-strategy.validator
 import { StorageBudgetValidator } from '../../common/validators/storage-budget.validator';
 import { StorageQuotaService } from './storage-quota.service';
 import { ReplicaEngineService } from './replica-engine.service';
+import { GithubAppService } from '../../github-app/github-app.service';
+import type { GithubCommitDto } from '../../github-app/interfaces';
 import type { AuthenticatedUser } from '../../common/interfaces';
 import { InternalDomainUtil } from '../../common/utils/internal-domain.util';
 import type { LogLine, MetricPeak, MetricPoint, ServiceDto } from '../interfaces';
@@ -46,12 +49,16 @@ export type ServiceAction = 'start' | 'stop' | 'restart' | 'redeploy';
 
 type CreateInput = Parameters<ServiceRepository['create']>[0];
 
-const ACTION_STATE: Record<ServiceAction, ServiceState> = {
+const ACTION_STATE: Record<Exclude<ServiceAction, 'redeploy'>, ServiceState> = {
   start: ServiceState.starting,
   stop: ServiceState.stopped,
   restart: ServiceState.starting,
-  redeploy: ServiceState.building,
 };
+
+// A redeploy builds beside the running container, so the container's state
+// stays as it is; the deploy shows through its deployment row instead. Only a
+// service with nothing running is marked as starting.
+const IDLE_STATES: ServiceState[] = [ServiceState.stopped, ServiceState.crashed];
 
 @Injectable()
 export class ServicesService {
@@ -66,7 +73,10 @@ export class ServicesService {
     private readonly cipher: SecretCipher,
     private readonly registryCredentials: RegistryCredentialRepository,
     private readonly replicaEngine: ReplicaEngineService,
+    private readonly github: GithubAppService,
   ) {}
+
+  private readonly logger = new Logger(ServicesService.name);
 
   async list(orgId: string): Promise<ServiceDto[]> {
     const services = await this.repository.listByOrg(orgId);
@@ -457,10 +467,16 @@ export class ServicesService {
     const service = await this.repository.findById(user.orgId, id);
     if (!service) throw new NotFoundException('Service not found');
 
+    const nextState =
+      action !== 'redeploy'
+        ? ACTION_STATE[action]
+        : IDLE_STATES.includes(service.state)
+          ? ServiceState.starting
+          : service.state;
     const stateUpdate = await this.repository.updateStateWithCapacity(
       user.orgId,
       id,
-      ACTION_STATE[action],
+      nextState,
     );
     if (stateUpdate.status === 'capacity') {
       throw new BadRequestException(
@@ -473,11 +489,16 @@ export class ServicesService {
 
     if (action === 'redeploy') {
       await this.deployments.clearServiceCommitPin(user.orgId, id);
+      const head = await this.redeployCommit(service);
+      if (head) await this.repository.setSpecHash(user.orgId, id, head.sha);
       await this.deployments.create({
         orgId: user.orgId,
         serviceId: id,
         status: DeploymentStatus.building,
         trigger: DeploymentTrigger.redeploy,
+        branch: service.sourceKind === SourceKind.git ? (service.branch ?? undefined) : undefined,
+        commitSha: head?.sha,
+        commitMessage: head?.message,
         author: user.id,
       });
     }
@@ -496,6 +517,28 @@ export class ServicesService {
       actor: user.id,
     });
     return { ok: true };
+  }
+
+  /**
+   * The branch head a git redeploy should build. Without it the agent rebuilds
+   * the last commit the service saw, which is stale whenever a push webhook was
+   * missed. A GitHub outage must not block a redeploy, so a failed lookup falls
+   * back to that last commit.
+   */
+  private async redeployCommit(service: {
+    id: string;
+    orgId: string;
+    sourceKind: SourceKind;
+    repo: string | null;
+    branch: string | null;
+  }): Promise<GithubCommitDto | null> {
+    if (service.sourceKind !== SourceKind.git || !service.repo) return null;
+    try {
+      return await this.github.branchHead(service.orgId, service.repo, service.branch ?? 'main');
+    } catch (error) {
+      this.logger.warn(`redeploy of ${service.id} could not read the branch head: ${String(error)}`);
+      return null;
+    }
   }
 
   async remove(orgId: string, id: string): Promise<void> {

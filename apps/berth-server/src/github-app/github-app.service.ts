@@ -13,6 +13,7 @@ import { GithubInstallationRepository } from './github-installation.repository';
 import { GithubAppRepository } from './github-app.repository';
 import {
   GithubBranchDto,
+  GithubCommitDto,
   GithubManifestDto,
   GithubRepoDto,
   GithubStatusDto,
@@ -211,6 +212,31 @@ export class GithubAppService {
       `/repos/${fullName}/branches?per_page=100`,
     );
     return data.map((b) => ({ name: b.name }));
+  }
+
+  /**
+   * The commit a branch points at right now, so a redeploy builds and records
+   * the real head instead of whatever commit the service last saw. Null when
+   * the org has no installation.
+   */
+  async branchHead(
+    orgId: string,
+    fullName: string,
+    branch: string,
+  ): Promise<GithubCommitDto | null> {
+    const token = await this.tokenForOrg(orgId);
+    if (!token) return null;
+
+    const data = await this.installationRequest<{
+      sha: string;
+      commit: { message: string; author: { name: string } | null };
+      author: { login: string } | null;
+    }>(token, `/repos/${fullName}/commits/${encodeURIComponent(branch)}`);
+    return {
+      sha: data.sha,
+      message: data.commit.message.split('\n')[0],
+      author: data.author?.login ?? data.commit.author?.name,
+    };
   }
 
   async getTree(

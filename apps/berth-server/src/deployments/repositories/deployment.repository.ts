@@ -5,7 +5,6 @@ import {
   DeploymentTrigger,
   Prisma,
   Service,
-  ServiceState,
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -50,7 +49,9 @@ export class DeploymentRepository {
   ): Promise<boolean> {
     const result = await this.prisma.service.updateMany({
       where: { id: serviceId, orgId },
-      data: { rollbackCommitSha: commitSha, state: ServiceState.building },
+      // The container's state is left alone: the old version keeps serving
+      // while the rollback builds, and the rollback's deployment row shows it.
+      data: { rollbackCommitSha: commitSha },
     });
     return result.count > 0;
   }
