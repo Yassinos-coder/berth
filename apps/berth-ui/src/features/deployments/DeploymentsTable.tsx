@@ -86,6 +86,11 @@ export function DeploymentsTable({
                     {dep.commitSha ? Format.commit(dep.commitSha) : '—'}
                     {dep.branch ? ` · ${dep.branch}` : ''}
                   </p>
+                  {dep.configError ? (
+                    <p className="text-destructive max-w-[320px] text-xs" title={dep.configError}>
+                      {dep.configPath ?? 'berth.json'}: {dep.configError}
+                    </p>
+                  ) : null}
                 </div>
               </div>
             </TableCell>

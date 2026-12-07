@@ -66,6 +66,16 @@ pub struct RegistryAuth {
     pub password: String,
 }
 
+impl ServiceSpec {
+    /// The git revision this spec asks for, if it builds from git at a known commit.
+    pub fn revision(&self) -> Option<String> {
+        match &self.source {
+            ServiceSource::Git { build, .. } => build.revision.clone(),
+            ServiceSource::Image { .. } => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum ServiceSource {
@@ -352,6 +362,10 @@ pub enum AgentToPanel {
         #[serde(rename = "containerId")]
         container_id: Option<String>,
         deployed: bool,
+        /// The git revision the reconcile applied, so the panel settles the
+        /// deployment for that commit rather than whichever one is newest.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        revision: Option<String>,
     },
     BuildProgress {
         #[serde(rename = "serviceId")]
@@ -393,6 +407,9 @@ pub enum AgentToPanel {
     ReconcileResult {
         applied: Vec<String>,
         failed: Vec<FailedApply>,
+        /// Service id -> git revision this reconcile worked from.
+        #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+        revisions: std::collections::BTreeMap<String, String>,
     },
     BackupResult {
         #[serde(rename = "backupId")]

@@ -2,6 +2,7 @@
 import { Cpu, ExternalLink, GitPullRequest, Gauge, Globe, MemoryStick, Server } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { ServiceStateBadge } from '@/components/shared/StatusBadge';
+import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { KIND_META, sourceSummary } from '@/features/services/serviceMeta';
 import { Format } from '@/lib/format';
@@ -65,8 +66,22 @@ export function ServiceCard({
           <ServiceStateBadge state={service.state} activeDeployment={service.activeDeployment} />
         </div>
 
-        <p className="text-muted-foreground truncate font-mono text-xs">
-          {sourceSummary(service.source)}
+        <p className="text-muted-foreground flex items-center gap-2 truncate font-mono text-xs">
+          <span className="truncate">{sourceSummary(service.source)}</span>
+          {service.config ? (
+            <Badge
+              variant={service.config.overrides.length > 0 ? 'warning' : 'secondary'}
+              className="shrink-0 font-mono"
+              title={
+                service.config.overrides.length > 0
+                  ? `${service.config.overrides.length} setting(s) changed in Berth over ${service.config.path}`
+                  : `Follows ${service.config.path}`
+              }
+            >
+              {service.config.path.split('/').pop()}
+              {service.config.overrides.length > 0 ? ` +${service.config.overrides.length}` : ''}
+            </Badge>
+          ) : null}
         </p>
 
         {shownDomains.length > 0 ? (

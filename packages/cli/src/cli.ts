@@ -1,9 +1,12 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { Command } from 'commander';
+import { CONFIG_FILE_NAME } from '@berth/config';
 import { BerthApiClient } from '@/api/berth-api.client';
 import { ConfigStore } from '@/config/config-store';
 import type { LogLine, ServiceAction } from '@/interfaces';
 import { BerthMcpServer } from '@/mcp/berth-mcp.server';
 import { ShellSession } from '@/shell/shell-session';
+import { ConfigFileUtil } from '@/utils/config-file.util';
 import { FormatUtil } from '@/utils/format.util';
 
 const FOLLOW_INTERVAL_MS = 2000;
@@ -180,6 +183,74 @@ program
     const config = ConfigStore.load();
     const service = await new BerthApiClient(config).findService(reference);
     await ShellSession.open(config, service.id);
+  });
+
+program
+  .command('init [service]')
+  .description(`Write a ${CONFIG_FILE_NAME}: a service's current settings, or a starter file`)
+  .option('-o, --out <file>', 'file to write', CONFIG_FILE_NAME)
+  .option('--stdout', 'print instead of writing a file')
+  .option('--force', 'overwrite an existing file')
+  .action(async (reference: string | undefined, options: { out: string; stdout?: boolean; force?: boolean }) => {
+    let text = ConfigFileUtil.starter();
+    if (reference) {
+      const api = client();
+      const service = await api.findService(reference);
+      text = (await api.exportConfig(service.id)).text;
+    }
+    if (options.stdout) return void process.stdout.write(text);
+    if (existsSync(options.out) && !options.force) {
+      throw new Error(`${options.out} already exists. Use --force to overwrite it, or --stdout to print.`);
+    }
+    writeFileSync(options.out, text);
+    console.log(`Wrote ${options.out}. Commit it, then link the service in Berth (Settings > Config as code).`);
+  });
+
+program
+  .command('validate [file]')
+  .description(`Check a ${CONFIG_FILE_NAME} against the schema, offline`)
+  .action((file: string = CONFIG_FILE_NAME) => {
+    if (!existsSync(file)) throw new Error(`${file} not found`);
+    const report = ConfigFileUtil.validate(readFileSync(file, 'utf8'), file);
+    for (const line of report.lines) console.log(line);
+    if (!report.ok) process.exitCode = 1;
+  });
+
+const config = program.command('config').description(`Inspect and apply the ${CONFIG_FILE_NAME} a service follows`);
+
+config
+  .command('status <service>')
+  .description('Show the file a service follows and the settings changed in Berth')
+  .action(async (reference: string) => {
+    const api = client();
+    const service = await api.findService(reference);
+    for (const line of ConfigFileUtil.statusLines(service.name, await api.configStatus(service.id))) console.log(line);
+  });
+
+config
+  .command('sync <service>')
+  .description('Re-read the file now (branch head, or --file for a pasted stack) and apply it')
+  .option('--file <file>', 'local file to apply to a stack that does not follow a repository')
+  .action(async (reference: string, options: { file?: string }) => {
+    const api = client();
+    const service = await api.findService(reference);
+    const status = await api.configStatus(service.id);
+    if (!status.linked || !status.stack) throw new Error(`${service.name} is not linked to a ${CONFIG_FILE_NAME}`);
+    const document = options.file ? readFileSync(options.file, 'utf8') : undefined;
+    const result = await api.syncConfigStack(status.stack.id, document);
+    for (const failure of result.failed) console.error(`failed: ${failure.serviceId}: ${failure.message}`);
+    console.log(`${result.stack.path} applied${result.created.length > 0 ? `, ${result.created.length} service(s) created` : ''}.`);
+    if (result.failed.length > 0) process.exitCode = 1;
+  });
+
+config
+  .command('revert <service> [paths...]')
+  .description('Drop Berth overrides so the file values apply again (all of them without paths)')
+  .action(async (reference: string, paths: string[]) => {
+    const api = client();
+    const service = await api.findService(reference);
+    const status = await api.revertConfig(service.id, paths.length > 0 ? paths : undefined);
+    for (const line of ConfigFileUtil.statusLines(service.name, status)) console.log(line);
   });
 
 program

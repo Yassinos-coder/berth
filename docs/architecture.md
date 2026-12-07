@@ -119,6 +119,17 @@ GitHub push → webhook to Nest (verify HMAC) → which app/agent?
   → Nest records deployment history
 ```
 
+## Config as code (`berth.json`)
+
+`packages/config` (`@berth/config`) is the one definition of the file, shared by the panel, the UI and the CLI: a Zod schema (also emitted as JSON Schema and published at `/schema/v1.json` on GitHub Pages), the parser, dotted-path field access, the override diff and the exporter.
+
+- A `ConfigStack` row is one file: repo + branch + path (or a pasted document with no repo), in `single` or `multi` mode. Services link to it with `configStackId`, `configKey` (null in single mode), `configSnapshot` (the file entry as last read) and `configOverrides`.
+- **Overrides:** after any panel edit, `configOverrides = diff(snapshot, actual)` over the paths the file manages. When a new file version is applied, overridden paths keep the panel value; everything else follows the file. Env keys and domains the file stops declaring are removed unless overridden.
+- **Push:** the webhook reads the file at the pushed sha (`ConfigSyncService.syncForPush`) before queuing builds. An invalid file fails the deployment (`Deployment.configError`) and nothing is built. New keys in a multi file create services; removed keys keep running, unmanaged.
+- **Redeploy** re-reads the file at the branch head first; a GitHub outage does not block it.
+- Variable references (<code v-pre>${{ svc.VAR }}</code>) are not resolved here: they stay in env values and the reconcile-time `EnvReferenceResolver` resolves them per server by service name, which is why a stack's services share one server and are named after their keys.
+- Module wiring: `ConfigAsCodeModule` never imports `ServicesModule`; it creates services through `ModuleRef` to avoid a cycle (services → sync → creator → services).
+
 ## Security model
 
 - Agent identity = revocable client cert (mTLS). Bootstrap tokens are single-use + short-lived.

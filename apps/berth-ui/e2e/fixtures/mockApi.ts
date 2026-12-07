@@ -88,6 +88,11 @@ export interface MockOptions {
   extraServers?: Record<string, unknown>[];
   advisor?: { enabled?: boolean; findings?: Record<string, unknown>[] };
   dns?: { status: string; message: string; resolved?: string[]; expectedIp?: string };
+  /** GET /services/:id/config. */
+  configStatus?: Record<string, unknown>;
+  /** GET /config/detect. */
+  configDetection?: Record<string, unknown>;
+  githubRepos?: { fullName: string; defaultBranch: string; private: boolean }[];
 }
 
 const json = (route: Route, body: unknown, status = 200) =>
@@ -115,6 +120,8 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<Ap
     enabled: options.advisor?.enabled ?? false,
     findings: (options.advisor?.findings ?? []).map((finding) => ({ ...finding })),
   };
+  let configStatus: Record<string, unknown> = options.configStatus ?? { linked: false, inFile: true, overrides: [], missingSecrets: [] };
+  const configDetection = options.configDetection ?? { found: false, path: 'berth.json', services: [], errors: [], warnings: [] };
   const calls: ApiCall[] = [];
   const currentServer = { ...SERVER, ...server };
 
@@ -177,6 +184,22 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<Ap
     }
     if (path === '/advisor/run' && method === 'POST') return json(route, { ran: true, usedAi: false, findings: advisor.findings.length, costUsd: 0 });
     if (/^\/services\/[^/]+\/move$/.test(path) && method === 'POST') return json(route, { ok: true });
+    if (/^\/services\/[^/]+\/config$/.test(path) && method === 'GET') return json(route, configStatus);
+    if (/^\/services\/[^/]+\/config\/revert$/.test(path) && method === 'POST') {
+      const paths = (body as { paths?: string[] } | null)?.paths;
+      const overrides = (configStatus.overrides as { path: string }[]).filter((item) => paths && !paths.includes(item.path));
+      configStatus = { ...configStatus, overrides };
+      return json(route, configStatus);
+    }
+    if (/^\/services\/[^/]+\/config\/export$/.test(path)) {
+      return json(route, { path: 'berth.json', mode: 'single', text: '{\n  "resources": { "cpuCores": 2 }\n}\n' });
+    }
+    if (path === '/config/detect') return json(route, configDetection);
+    if (path === '/config/stacks' && method === 'POST') {
+      return json(route, { id: 'stack-1', path: 'berth.json', mode: 'single', services: [{ id: 'svc-new', name: 'api', key: null, overrides: 0 }] }, 201);
+    }
+    if (path === '/github/repositories') return json(route, options.githubRepos ?? []);
+    if (path === '/github/branches') return json(route, [{ name: 'main' }]);
     if (/^\/services\/[^/]+\/traffic$/.test(path)) return json(route, traffic);
     if (path === '/templates') return json(route, TEMPLATES);
     if (path === '/servers') return json(route, [currentServer, ...(options.extraServers ?? [])]);

@@ -40,6 +40,7 @@ export default defineConfig({
         text: 'Guides',
         items: [
           { text: 'GitHub deploys', link: '/guides/github-deploys' },
+          { text: 'Config as code (berth.json)', link: '/guides/config-as-code' },
           { text: 'Domains and HTTPS', link: '/guides/domains-https' },
           { text: 'Databases and templates', link: '/guides/databases-templates' },
           { text: 'Several servers', link: '/guides/multi-server' },

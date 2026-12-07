@@ -3,6 +3,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import type { BerthApiClient } from '@/api/berth-api.client';
 import type { ServiceAction } from '@/interfaces';
+import { ConfigFileUtil } from '@/utils/config-file.util';
 import { FormatUtil } from '@/utils/format.util';
 
 const DEFAULT_LOG_LINES = 100;
@@ -54,6 +55,31 @@ export class BerthMcpServer {
             .slice(-(lines ?? DEFAULT_LOG_LINES))
             .map((entry) => FormatUtil.cleanLog(entry.line))
             .join('\n');
+        }),
+    );
+
+    server.registerTool(
+      'validate_berth_json',
+      {
+        description:
+          'Check berth.json text against the Berth config schema. Returns errors and warnings with the setting path. Runs offline.',
+        inputSchema: { text: z.string().max(262_144).describe('The berth.json file content') },
+      },
+      async ({ text }) => this.run(async () => ConfigFileUtil.validate(text).lines.join('\n')),
+    );
+
+    server.registerTool(
+      'get_berth_json',
+      {
+        description:
+          'Show which berth.json a service follows, the settings changed in Berth over the file (overrides), and the file text matching the service as it runs now.',
+        inputSchema: { service: z.string().describe('Service name or id') },
+      },
+      async ({ service }) =>
+        this.run(async () => {
+          const target = await this.api.findService(service);
+          const [status, exported] = await Promise.all([this.api.configStatus(target.id), this.api.exportConfig(target.id)]);
+          return [...ConfigFileUtil.statusLines(target.name, status), '', exported.text].join('\n');
         }),
     );
 

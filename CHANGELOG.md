@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.0] - 2026-12-07
+
+### Added
+
+- Config as code with `berth.json`. Put the file in a repository and it sets the service's build, deploy, resources, networking, storage, variables, previews and alerts. Picking the repository on New service shows "berth.json detected" and fills in the form from it. Each push and redeploy reads the file at that exact commit. If the file is invalid, the deploy fails with the setting and the reason, nothing is built, and the running version keeps serving.
+- One `berth.json` can declare several services (`services` map). Each key becomes a service name, so `${{ db.HOST }}`-style references between them work. Before deploying, you can skip services and enter their secrets. Services added to the file later are created on the next push.
+- Secrets are listed by name in the file and their values are entered in Berth, so they never go into the repository.
+- Settings changed in the panel become overrides that win over the file. Berth warns that it does not edit the file and shows a "Copy updated berth.json" button. The new **Config as code** card on the service settings page lists each override next to the file value, with Revert, Revert all, Sync now, Link, Unlink and Export.
+- **Paste berth.json** on the Services page deploys a pasted file for image and template services.
+- The JSON Schema is published at `https://yassinos-coder.github.io/berth/schema/v1.json`, so editors validate and autocomplete the file.
+- CLI: `berth init [service]`, `berth validate [file]` and `berth config status|sync|revert <service>`. The MCP server gains `validate_berth_json` and `get_berth_json`.
+- New guide: Config as code (berth.json).
+
+### Fixed
+
+- A deploy is settled for the commit the agent actually built. Before, a reconcile that was already running could mark a newer queued push as live. The agent now reports the git revision of each reconcile. Older agents and image services keep the previous behaviour.
+
 ## [0.22.5] - 2026-12-07
 
 ### Fixed

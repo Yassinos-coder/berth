@@ -6,6 +6,7 @@ import type {
   ReplicaPolicy,
   DeployStrategy,
 } from '@berth/protocol';
+import type { ConfigIssue, ConfigMode, ConfigValue, ServiceConfig } from '@berth/config';
 
 export interface HostDiskInfo {
   totalGb: number;
@@ -108,7 +109,78 @@ export interface Service {
   usage: ServiceUsage;
   lastDeployedAt?: string;
   lastSmartResourceAt?: string;
+  /** Set when the service follows a berth.json. */
+  config?: ServiceConfigLink;
   createdAt: string;
+}
+
+export interface ServiceConfigLink {
+  stackId: string;
+  path: string;
+  mode: ConfigMode;
+  key: string | null;
+  overrides: string[];
+}
+
+export interface ConfigEntry {
+  key: string | null;
+  config: ServiceConfig;
+  dependencies: string[];
+}
+
+/** What Berth found when it looked for a berth.json. */
+export interface ConfigDetection {
+  found: boolean;
+  path: string;
+  sha?: string;
+  text?: string;
+  mode?: ConfigMode;
+  services: ConfigEntry[];
+  errors: ConfigIssue[];
+  warnings: ConfigIssue[];
+}
+
+export interface ConfigStackSummary {
+  id: string;
+  repo?: string;
+  branch?: string;
+  path: string;
+  mode: ConfigMode;
+  lastSha?: string;
+  lastError?: string;
+  lastAppliedAt?: string;
+}
+
+export interface ConfigStack extends ConfigStackSummary {
+  services: { id: string; name: string; key: string | null; overrides: number }[];
+}
+
+export interface ConfigStackSync {
+  stack: ConfigStack;
+  failed: { serviceId: string; message: string }[];
+  created: string[];
+}
+
+export interface ConfigOverride {
+  path: string;
+  fileValue: ConfigValue;
+  currentValue: ConfigValue;
+}
+
+export interface ServiceConfigStatus {
+  linked: boolean;
+  stack?: ConfigStackSummary;
+  key?: string | null;
+  /** False when the file no longer declares this service. */
+  inFile: boolean;
+  overrides: ConfigOverride[];
+  missingSecrets: string[];
+}
+
+export interface ConfigExport {
+  path: string;
+  mode: ConfigMode;
+  text: string;
 }
 
 export interface RegistryImage {
@@ -186,6 +258,10 @@ export interface Deployment {
   commitMessage?: string;
   author?: string;
   durationSeconds?: number;
+  /** The berth.json read for this deploy. */
+  configPath?: string;
+  /** Why the berth.json was rejected; the deploy did not run. */
+  configError?: string;
   createdAt: string;
 }
 

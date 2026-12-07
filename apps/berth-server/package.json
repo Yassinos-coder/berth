@@ -22,6 +22,7 @@
     "dev:local": "dotenv -e ../../.env -- tsx scripts/dev-local.ts"
   },
   "dependencies": {
+    "@berth/config": "workspace:*",
     "@berth/protocol": "workspace:*",
     "@nestjs/common": "^12.5.1",
     "@nestjs/config": "^12.1.1",

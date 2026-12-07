@@ -24,6 +24,9 @@ The login is stored in `~/.config/berth/config.json` with owner-only permissions
 | `berth rollback <deploymentId>` | Roll back |
 | `berth env get`, `set`, `unset <service> ...` | Manage variables |
 | `berth shell <service>` | Open a shell in the container |
+| `berth init [service]` | Write a `berth.json` from a service, or a starter file |
+| `berth validate [file]` | Check a `berth.json` offline |
+| `berth config status`, `sync`, `revert <service>` | The file a service follows and its overrides. See [Config as code](/guides/config-as-code) |
 | `berth mcp` | Start an MCP server over stdio |
 
 `<service>` accepts a name, an id, or any unambiguous prefix.

@@ -23,6 +23,7 @@ import type { ServiceMutationResult } from '../interfaces/service-mutation.inter
 type ServiceWithServer = Service & {
   server: Pick<Server, 'name'>;
   environment: { name: string } | null;
+  configStack: { path: string; mode: string } | null;
   deployments: Pick<Deployment, 'status'>[];
 };
 
@@ -31,6 +32,7 @@ type ServiceWithServer = Service & {
 const withServer = {
   server: { select: { name: true } },
   environment: { select: { name: true } },
+  configStack: { select: { path: true, mode: true } },
   deployments: {
     where: { status: { in: [DeploymentStatus.queued, DeploymentStatus.building, DeploymentStatus.deploying] } },
     orderBy: { createdAt: 'desc' },
@@ -216,6 +218,11 @@ export class ServiceRepository {
       volumePath?: string | null;
       diskGb?: number;
       volumeLimited?: boolean;
+      containerPort?: number;
+      publicNetworking?: boolean;
+      command?: string[];
+      image?: string;
+      tag?: string;
     },
   ): Promise<ServiceMutationResult<ServiceWithServer>> {
     return this.prisma.$transaction(async (transaction) => {

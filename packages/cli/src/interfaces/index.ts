@@ -37,3 +37,40 @@ export interface EnvEntry {
 }
 
 export type ServiceAction = 'start' | 'stop' | 'restart' | 'redeploy';
+
+export interface ConfigStackSummary {
+  id: string;
+  repo?: string;
+  branch?: string;
+  path: string;
+  mode: 'single' | 'multi';
+  lastSha?: string;
+  lastError?: string;
+}
+
+export interface ConfigOverride {
+  path: string;
+  fileValue: unknown;
+  currentValue: unknown;
+}
+
+export interface ServiceConfigStatus {
+  linked: boolean;
+  stack?: ConfigStackSummary;
+  key?: string | null;
+  inFile: boolean;
+  overrides: ConfigOverride[];
+  missingSecrets: string[];
+}
+
+export interface ConfigExport {
+  path: string;
+  mode: 'single' | 'multi';
+  text: string;
+}
+
+export interface ConfigStackSync {
+  stack: ConfigStackSummary;
+  failed: { serviceId: string; message: string }[];
+  created: string[];
+}

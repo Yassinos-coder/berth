@@ -9,6 +9,7 @@ on:
       - 'install.sh'
       - 'apps/berth-agent/install.sh'
       - 'SECURITY.md'
+      - 'packages/config/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -51,6 +52,13 @@ jobs:
           cp install.sh apps/berth-docs/dist/install.sh
           cp apps/berth-agent/install.sh apps/berth-docs/dist/agent-install.sh
           touch apps/berth-docs/dist/.nojekyll
+
+      # berth.json files point their $schema here, so editors validate and autocomplete them.
+      - name: Publish the berth.json schema
+        run: |
+          bun --filter @berth/config build
+          mkdir -p apps/berth-docs/dist/schema
+          cp packages/config/dist/berth.schema.json apps/berth-docs/dist/schema/v1.json
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3

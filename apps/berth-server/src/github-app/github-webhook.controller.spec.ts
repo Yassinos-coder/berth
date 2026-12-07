@@ -5,23 +5,35 @@ import { GithubWebhookController } from './github-webhook.controller';
 const SECRET = 'hook-secret';
 const SHA = 'd'.repeat(40);
 
-function build() {
+function build(sync: { failed?: Map<string, string>; created?: string[]; serverIds?: string[] } = {}) {
   const prisma = {
     service: {
-      findMany: vi.fn().mockResolvedValue([{ id: 'svc-1' }]),
+      findMany: vi.fn().mockResolvedValue([{ id: 'svc-1', configStack: null }]),
       update: vi.fn().mockResolvedValue({}),
     },
     deployment: { create: vi.fn().mockResolvedValue({}) },
   };
-  const agents = { reconcileForService: vi.fn().mockResolvedValue(undefined) };
+  const agents = {
+    reconcileForService: vi.fn().mockResolvedValue(undefined),
+    reconcileServer: vi.fn().mockResolvedValue(undefined),
+  };
+  const configSync = {
+    syncForPush: vi.fn().mockResolvedValue({
+      failed: sync.failed ?? new Map(),
+      created: sync.created ?? [],
+      applied: [],
+      serverIds: sync.serverIds ?? [],
+    }),
+  };
   const controller = new GithubWebhookController(
     { webhookSecret: vi.fn().mockResolvedValue(SECRET) } as never,
     { findByInstallationId: vi.fn().mockResolvedValue({ orgId: 'org-1' }) } as never,
     prisma as never,
     agents as never,
     {} as never,
+    configSync as never,
   );
-  return { controller, prisma, agents };
+  return { controller, prisma, agents, configSync };
 }
 
 function push() {
@@ -53,5 +65,38 @@ describe('GithubWebhookController push', () => {
       data: expect.objectContaining({ commitSha: SHA, commitMessage: 'Ship it', branch: 'production' }),
     });
     expect(agents.reconcileForService).toHaveBeenCalledWith('svc-1', true);
+  });
+
+  it('reads berth.json at the pushed commit before deploying', async () => {
+    const { controller, configSync } = build();
+    const { request, signature } = push();
+
+    await controller.receive(request, signature, 'push');
+
+    expect(configSync.syncForPush).toHaveBeenCalledWith('org-1', 'acme/app', 'production', SHA, expect.objectContaining({ orgId: 'org-1' }));
+  });
+
+  it('fails the deploy with the reason when berth.json is rejected, and builds nothing', async () => {
+    const { controller, prisma, agents } = build({ failed: new Map([['svc-1', 'berth.json is invalid: resources.memoryMb: Too small']]) });
+    prisma.service.findMany.mockResolvedValue([{ id: 'svc-1', configStack: { path: 'berth.json' } }]);
+    const { request, signature } = push();
+
+    await controller.receive(request, signature, 'push');
+
+    expect(prisma.deployment.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ status: 'failed', configPath: 'berth.json', configError: expect.stringMatching(/memoryMb/) }),
+    });
+    expect(prisma.service.update).not.toHaveBeenCalled();
+    expect(agents.reconcileForService).not.toHaveBeenCalled();
+  });
+
+  it('does not deploy twice a service the push just created from berth.json', async () => {
+    const { controller, prisma, agents } = build({ created: ['svc-1'], serverIds: ['srv-1'] });
+    const { request, signature } = push();
+
+    await controller.receive(request, signature, 'push');
+
+    expect(prisma.deployment.create).not.toHaveBeenCalled();
+    expect(agents.reconcileServer).toHaveBeenCalledWith('srv-1');
   });
 });

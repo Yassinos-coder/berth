@@ -201,6 +201,12 @@ async fn handle_message(
                     .map(|id| format!(" [request {id}]"))
                     .unwrap_or_default()
             );
+            // Captured before the reconcile runs: the panel can change a
+            // service's commit meanwhile, and must hear which one this run built.
+            let revisions: std::collections::BTreeMap<String, String> = services
+                .iter()
+                .filter_map(|spec| spec.revision().map(|revision| (spec.id.clone(), revision)))
+                .collect();
             let (log_tx, mut log_rx) = mpsc::unbounded_channel::<(String, String)>();
             let reconcile = reconciler.reconcile(
                 &services,
@@ -253,6 +259,7 @@ async fn handle_message(
                     let result = AgentToPanel::ReconcileResult {
                         applied: Vec::new(),
                         failed,
+                        revisions: revisions.clone(),
                     };
                     send_json(sink, &result).await?;
                     return Err(error);
@@ -268,11 +275,13 @@ async fn handle_message(
             telemetry.sync_logs(&running);
 
             for status in outcome.statuses {
+                let revision = revisions.get(&status.service_id).cloned();
                 let event = AgentToPanel::ServiceStatus {
                     service_id: status.service_id,
                     state: status.state,
                     container_id: status.container_id,
                     deployed: status.deployed,
+                    revision,
                 };
                 send_json(sink, &event).await?;
             }
@@ -280,6 +289,7 @@ async fn handle_message(
             let result = AgentToPanel::ReconcileResult {
                 applied: outcome.applied,
                 failed: outcome.failed,
+                revisions,
             };
             send_json(sink, &result).await?;
         }
@@ -291,6 +301,7 @@ async fn handle_message(
                     state: ServiceState::Stopped,
                     container_id: None,
                     deployed: false,
+                    revision: None,
                 };
                 send_json(sink, &event).await?;
             }

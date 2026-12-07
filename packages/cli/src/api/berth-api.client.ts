@@ -1,5 +1,8 @@
 import type {
   BerthConfig,
+  ConfigExport,
+  ConfigStackSync,
+  ServiceConfigStatus,
   DeploymentSummary,
   EnvEntry,
   LogLine,
@@ -44,6 +47,26 @@ export class BerthApiClient {
 
   setEnv(id: string, env: EnvEntry[]): Promise<EnvEntry[]> {
     return this.request<EnvEntry[]>('PUT', `/services/${encodeURIComponent(id)}/env`, { env });
+  }
+
+  configStatus(id: string): Promise<ServiceConfigStatus> {
+    return this.request<ServiceConfigStatus>('GET', `/services/${encodeURIComponent(id)}/config`);
+  }
+
+  exportConfig(id: string): Promise<ConfigExport> {
+    return this.request<ConfigExport>('GET', `/services/${encodeURIComponent(id)}/config/export`);
+  }
+
+  revertConfig(id: string, paths?: string[]): Promise<ServiceConfigStatus> {
+    return this.request<ServiceConfigStatus>('POST', `/services/${encodeURIComponent(id)}/config/revert`, paths ? { paths } : {});
+  }
+
+  syncConfigStack(stackId: string, document?: string): Promise<ConfigStackSync> {
+    return this.request<ConfigStackSync>(
+      'POST',
+      `/config/stacks/${encodeURIComponent(stackId)}/sync`,
+      document === undefined ? {} : { document },
+    );
   }
 
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {

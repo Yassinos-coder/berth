@@ -1,7 +1,7 @@
-import { Controller, Headers, Post, RawBodyRequest, Req, UnauthorizedException } from '@nestjs/common';
+import { Controller, forwardRef, Headers, Inject, Post, RawBodyRequest, Req, UnauthorizedException } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
-import { DeploymentStatus, DeploymentTrigger } from '@prisma/client';
+import { DeploymentStatus, DeploymentTrigger, Role } from '@prisma/client';
 import { Public } from '../common/decorators/public.decorator';
 import { SkipCsrf } from '../common/decorators/skip-csrf.decorator';
 import { AgentRegistry } from '../agent-gateway/registry/agent-registry.service';
@@ -10,12 +10,13 @@ import { GithubInstallationRepository } from './github-installation.repository';
 import { PrismaService } from '../prisma/prisma.service';
 import { PreviewsService } from '../previews/services/previews.service';
 import { PullRequestEventValidator } from '../previews/validators/pull-request-event.validator';
+import { ConfigSyncService } from '../config-as-code/services/config-sync.service';
 
 @Public()
 @SkipCsrf()
 @Controller('webhooks/github')
 export class GithubWebhookController {
-  constructor(private readonly github: GithubAppService, private readonly installations: GithubInstallationRepository, private readonly prisma: PrismaService, private readonly agents: AgentRegistry, private readonly previews: PreviewsService) {}
+  constructor(private readonly github: GithubAppService, private readonly installations: GithubInstallationRepository, private readonly prisma: PrismaService, private readonly agents: AgentRegistry, private readonly previews: PreviewsService, @Inject(forwardRef(() => ConfigSyncService)) private readonly configSync: ConfigSyncService) {}
 
   @Post()
   async receive(@Req() request: RawBodyRequest<Request>, @Headers('x-hub-signature-256') signature = '', @Headers('x-github-event') event = '') {
@@ -36,12 +37,27 @@ export class GithubWebhookController {
       return { ok: true, previews: await this.previews.handle(installation.orgId, pullRequest) };
     }
     const branch = String(body.ref ?? '').replace('refs/heads/', '');
-    const services = await this.prisma.service.findMany({ where: { orgId: installation.orgId, sourceKind: 'git', repo: body.repository.full_name, branch } });
+    // berth.json is read at the pushed commit before anything deploys, so the
+    // build and the settings always come from the same commit.
+    const actor = { id: `github:${body.sender?.login ?? 'push'}`, orgId: installation.orgId, role: Role.owner };
+    const sync = await this.configSync.syncForPush(installation.orgId, body.repository.full_name, branch, body.after, actor);
+    const created = new Set(sync.created);
+    const services = (await this.prisma.service.findMany({
+      where: { orgId: installation.orgId, sourceKind: 'git', repo: body.repository.full_name, branch },
+      include: { configStack: { select: { path: true } } },
+    })).filter((service) => !created.has(service.id));
     await Promise.all(services.map(async (service) => {
+      const deployment = { orgId: installation.orgId, serviceId: service.id, trigger: DeploymentTrigger.push, branch, commitSha: body.after, commitMessage: body.head_commit?.message, author: body.sender?.login, configPath: service.configStack?.path };
+      const configError = sync.failed.get(service.id);
+      if (configError) {
+        await this.prisma.deployment.create({ data: { ...deployment, status: DeploymentStatus.failed, configError } });
+        return;
+      }
       await this.prisma.service.update({ where: { id: service.id }, data: { specHash: body.after, rollbackCommitSha: null } });
-      await this.prisma.deployment.create({ data: { orgId: installation.orgId, serviceId: service.id, status: DeploymentStatus.queued, trigger: DeploymentTrigger.push, branch, commitSha: body.after, commitMessage: body.head_commit?.message, author: body.sender?.login } });
+      await this.prisma.deployment.create({ data: { ...deployment, status: DeploymentStatus.queued } });
       await this.agents.reconcileForService(service.id, true);
     }));
-    return { ok: true, deployments: services.length };
+    for (const serverId of sync.serverIds) await this.agents.reconcileServer(serverId);
+    return { ok: true, deployments: services.length, created: sync.created.length, configFailures: sync.failed.size };
   }
 }

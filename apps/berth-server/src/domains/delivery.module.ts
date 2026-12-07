@@ -8,6 +8,7 @@ import { RegistryModule } from '../registry/registry.module';
 import { RegistryCredentialsModule } from '../registry-credentials/registry-credentials.module';
 import { GithubAppModule } from '../github-app/github-app.module';
 import { SourceIntegrationsModule } from '../source-integrations/source-integrations.module';
+import { ConfigAsCodeModule } from '../config-as-code/config-as-code.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { SourceIntegrationsModule } from '../source-integrations/source-integrat
     RegistryCredentialsModule,
     GithubAppModule,
     SourceIntegrationsModule,
+    ConfigAsCodeModule,
   ],
   exports: [
     ServicesModule,
@@ -31,6 +33,7 @@ import { SourceIntegrationsModule } from '../source-integrations/source-integrat
     RegistryCredentialsModule,
     GithubAppModule,
     SourceIntegrationsModule,
+    ConfigAsCodeModule,
   ],
 })
 export class DeliveryModule {}

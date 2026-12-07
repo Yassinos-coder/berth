@@ -28,4 +28,8 @@ export const queryKeys = {
   team: ['team'] as const,
   proxyHosts: ['proxyHosts'] as const,
   dnsCheck: (domain: string, serviceId: string) => ['proxyHosts', 'dns', domain, serviceId] as const,
+  configDetection: (repo: string, branch: string, rootDirectory: string) =>
+    ['config', 'detect', repo, branch, rootDirectory] as const,
+  configStack: (id: string) => ['config', 'stacks', id] as const,
+  serviceConfig: (id: string) => ['services', id, 'config'] as const,
 };

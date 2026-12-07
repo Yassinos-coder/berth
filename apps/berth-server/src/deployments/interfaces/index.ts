@@ -11,5 +11,9 @@ export interface DeploymentDto {
   commitMessage?: string;
   author?: string;
   durationSeconds?: number;
+  /** The berth.json this deploy read, if any. */
+  configPath?: string;
+  /** Why the deploy was rejected before building: the berth.json problem. */
+  configError?: string;
   createdAt: string;
 }

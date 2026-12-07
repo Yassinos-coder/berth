@@ -48,7 +48,24 @@ import { notify } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { detectMonorepoApps } from '@/features/services/repoTree';
 import { MonorepoSplitDialog } from '@/features/services/MonorepoSplitDialog';
+import { ConfigDetectedBanner } from '@/features/config/ConfigDetectedBanner';
+import { ConfigSecretsFields } from '@/features/config/ConfigSecretsFields';
+import { ConfigStackReview } from '@/features/config/ConfigStackReview';
+import type { ConfigDraftForm } from '@/features/config/configDraftRules';
+import { useConfigDraft } from '@/hooks/useConfigDraft';
+import { useCreateConfigStack } from '@/hooks/useConfigMutations';
 import type { RegistryImage, ResourceLimits } from '@/interfaces';
+
+// What the git form starts with, so a berth.json that leaves a setting out is compared with this.
+const GIT_FORM_DEFAULTS: ConfigDraftForm = {
+  cpuCores: 1,
+  memoryMb: 1024,
+  storageEnabled: false,
+  diskGb: 5,
+  volumePath: '',
+  domain: '',
+  dockerfilePath: '',
+};
 
 function relativeToRoot(path: string, root: string): string {
   if (!root) return path;
@@ -61,6 +78,7 @@ export function NewServicePage() {
   const servers = useServers();
   const templates = useTemplates();
   const createService = useCreateService();
+  const createStack = useCreateConfigStack();
   const appliedPreset = useRef(false);
 
   const [choice, setChoice] = useState<SourceChoice | null>(null);
@@ -129,13 +147,42 @@ export function NewServicePage() {
     (path) => !rootDirectory || path.startsWith(`${rootDirectory}/`) || path === rootDirectory,
   );
 
+  const applyConfigPrefill = useCallback((form: ConfigDraftForm) => {
+    setResources((current) => ({ ...current, cpuCores: form.cpuCores, memoryMb: form.memoryMb }));
+    setStorageEnabled(form.storageEnabled);
+    setDiskGb(form.diskGb);
+    setVolumePath(form.volumePath);
+    setDomain(form.domain);
+    setDockerfilePath(form.dockerfilePath);
+  }, []);
+  const configDraft = useConfigDraft({
+    repo: isGit ? reference : '',
+    branch,
+    rootDirectory,
+    form: {
+      cpuCores: resources.cpuCores,
+      memoryMb: resources.memoryMb,
+      storageEnabled: storageActive,
+      diskGb,
+      volumePath,
+      domain,
+      dockerfilePath,
+    },
+    defaults: GIT_FORM_DEFAULTS,
+    onPrefill: applyConfigPrefill,
+  });
+  const configStack = configDraft.mode === 'multi';
+  const configSingle = configDraft.mode === 'single' ? configDraft.entries[0] : undefined;
+  const pending = createService.isPending || createStack.isPending;
+
   useEffect(() => {
     if (!isGit || !reference) return;
+    if (configDraft.active) return;
     if (detectedApps.length < 2) return;
     if (promptedForRef.current === reference) return;
     promptedForRef.current = reference;
     setSplitDialogOpen(true);
-  }, [isGit, reference, detectedApps.length]);
+  }, [isGit, reference, detectedApps.length, configDraft.active]);
 
   const onSelectImage = useCallback(
     (image: RegistryImage | null, tag: string) => {
@@ -158,8 +205,20 @@ export function NewServicePage() {
     setAsDatabase(true);
   }, [searchParams, templates.data]);
 
+  const submitConfigStack = () => {
+    if (!serverId) return notify.warn('Pick a server to deploy on');
+    const problem = configDraft.problem(name);
+    if (problem) return notify.warn(problem);
+    if (!configStack && capacity && capacity.problems.length > 0) return notify.warn(capacity.problems[0]);
+    createStack.mutate(
+      configDraft.payload(name, { serverId, environmentId: environmentId || undefined }),
+      { onSuccess: () => navigate('/services') },
+    );
+  };
+
   const submit = () => {
     if (!option) return;
+    if (isGit && configDraft.active) return submitConfigStack();
     if (!name.trim()) return notify.warn('Give your service a name');
     if (!serverId) return notify.warn('Pick a server to deploy on');
     if (guidance.mode === 'optional' && storageEnabled && !volumePath.trim()) {
@@ -310,7 +369,7 @@ export function NewServicePage() {
       {option ? (
         <Card>
           <CardContent className="space-y-5">
-            <div className="space-y-2">
+            <div className={cn('space-y-2', configStack && 'hidden')}>
               <Label htmlFor="name">Service name</Label>
               <Input
                 id="name"
@@ -427,6 +486,47 @@ export function NewServicePage() {
                       </Select>
                     </div>
                   </div>
+                ) : null}
+                {reference ? (
+                  <ConfigDetectedBanner
+                    detection={configDraft.detection}
+                    loading={configDraft.loading}
+                    enabled={configDraft.enabled}
+                    onEnabledChange={configDraft.setEnabled}
+                    changes={configDraft.changes}
+                    updatedText={configDraft.updatedText}
+                  />
+                ) : null}
+                {configStack ? (
+                  <section className="space-y-3" aria-labelledby="stack-heading">
+                    <h2 id="stack-heading" className="text-sm font-semibold">
+                      Services in berth.json
+                    </h2>
+                    <p className="text-muted-foreground text-xs">
+                      Each key becomes a service with that name, so <code className="font-mono">{'${{ db.HOST }}'}</code> references
+                      resolve. Change settings in the file, or after deploy (Berth keeps those as overrides).
+                    </p>
+                    <ConfigStackReview
+                      entries={configDraft.entries}
+                      skipped={configDraft.skipped}
+                      onSkipChange={configDraft.setSkip}
+                      secrets={configDraft.secrets}
+                      onSecretChange={configDraft.setSecret}
+                    />
+                    {configDraft.dependencyWarnings.map((warning) => (
+                      <p key={warning} className="text-warning text-xs">
+                        {warning}
+                      </p>
+                    ))}
+                  </section>
+                ) : null}
+                {configSingle ? (
+                  <ConfigSecretsFields
+                    names={configSingle.config.secrets ?? []}
+                    values={configDraft.secrets[''] ?? {}}
+                    onChange={(key, value) => configDraft.setSecret('', key, value)}
+                    idPrefix="secret"
+                  />
                 ) : null}
               </>
             ) : null}
@@ -583,7 +683,7 @@ export function NewServicePage() {
               </Select>
             </div>
 
-            <section className="space-y-4 border-t pt-5" aria-labelledby="resources-heading">
+            <section className={cn('space-y-4 border-t pt-5', configStack && 'hidden')} aria-labelledby="resources-heading">
               <h2 id="resources-heading" className="text-sm font-semibold">
                 Resources &amp; storage
               </h2>
@@ -622,7 +722,7 @@ export function NewServicePage() {
               </div>
             ) : null}
 
-            {!managedDb && !isGit ? (
+            {(!managedDb && !isGit) || configSingle ? (
               <div className="space-y-2">
                 <Label htmlFor="domain">Domain (optional)</Label>
                 <Input
@@ -680,11 +780,11 @@ export function NewServicePage() {
               <Button variant="outline" asChild>
                 <Link to="/services">Cancel</Link>
               </Button>
-              <Button onClick={submit} disabled={createService.isPending}>
-                {createService.isPending ? (
+              <Button onClick={submit} disabled={pending}>
+                {pending ? (
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                 ) : null}
-                Create service
+                {configStack ? 'Deploy stack' : 'Create service'}
               </Button>
             </div>
           </CardContent>

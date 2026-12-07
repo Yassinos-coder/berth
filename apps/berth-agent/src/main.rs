@@ -42,9 +42,14 @@ async fn main() -> AgentResult<()> {
             let (desired, proxies) = load_desired_state(path).await?;
             let reconciler = DockerReconciler::new(config.docker_bin);
             let outcome = reconciler.reconcile(&desired, &proxies, None, &[], None).await?;
+            let revisions = desired
+                .iter()
+                .filter_map(|spec| spec.revision().map(|revision| (spec.id.clone(), revision)))
+                .collect();
             let result = AgentToPanel::ReconcileResult {
                 applied: outcome.applied,
                 failed: outcome.failed,
+                revisions,
             };
 
             println!("{}", serde_json::to_string_pretty(&result)?);

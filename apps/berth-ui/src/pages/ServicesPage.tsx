@@ -23,6 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { ServiceGroups } from '@/features/environments/utils/serviceGroups';
 import type { ProxyHost, ServiceKind } from '@/interfaces';
 import { ComposeImportDialog } from '@/features/services/ComposeImportDialog';
+import { ConfigImportDialog } from '@/features/config/ConfigImportDialog';
 
 export function ServicesPage() {
   const { data, isLoading, isError, error, refetch } = useServices();
@@ -98,7 +99,7 @@ export function ServicesPage() {
         title="Services"
         description="Every deployable is a ServiceSpec — apps, databases, buckets."
         actions={
-          <div className="flex flex-wrap gap-2"><ComposeImportDialog /><Button asChild>
+          <div className="flex flex-wrap gap-2"><ConfigImportDialog /><ComposeImportDialog /><Button asChild>
             <Link to="/services/new">
               <Plus className="size-4" aria-hidden="true" />
               New Service

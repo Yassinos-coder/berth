@@ -274,6 +274,41 @@ export class GithubAppService {
     return { directories, dockerfiles, monorepoMarkers };
   }
 
+  /**
+   * The text of one file at a commit or branch, or null when the file does
+   * not exist there. Used to read berth.json at the exact commit a deploy
+   * builds, so the settings and the code always come from the same commit.
+   */
+  async readFile(
+    orgId: string,
+    fullName: string,
+    ref: string,
+    path: string,
+  ): Promise<string | null> {
+    const token = await this.tokenForOrg(orgId);
+    if (!token) throw new BadRequestException('Connect the GitHub App to read files from this repository');
+
+    const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+    const response = await fetch(
+      `${GITHUB_API}/repos/${fullName}/contents/${encodedPath}?ref=${encodeURIComponent(ref)}`,
+      {
+        headers: {
+          Accept: 'application/vnd.github.raw+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'User-Agent': 'berth-panel',
+          Authorization: `token ${token}`,
+        },
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      this.logger.warn(`GitHub read ${fullName}/${path}@${ref} → ${response.status}`);
+      throw new Error(`GitHub API ${response.status}`);
+    }
+    return response.text();
+  }
+
   async cloneUrl(orgId: string, fullName: string): Promise<string> {
     const token = await this.tokenForOrg(orgId);
     if (!token) return `https://github.com/${fullName}.git`;

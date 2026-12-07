@@ -1,5 +1,6 @@
 import { GithubAppModule } from '../github-app/github-app.module';
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
+import { ConfigAsCodeModule } from '../config-as-code/config-as-code.module';
 import { ServicesController } from './controllers/services.controller';
 import { ServicesService } from './services/services.service';
 import { ConnectionService } from './services/connection.service';
@@ -22,6 +23,7 @@ import { RegistryCredentialsModule } from '../registry-credentials/registry-cred
     AgentGatewayModule,
     RegistryCredentialsModule,
     GithubAppModule,
+    forwardRef(() => ConfigAsCodeModule),
   ],
   controllers: [ServicesController],
   providers: [

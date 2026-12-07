@@ -71,6 +71,7 @@ impl Telemetry {
                                 state,
                                 container_id: None,
                                 deployed: false,
+                                revision: None,
                             };
                             if tx.send(event).await.is_err() {
                                 return;

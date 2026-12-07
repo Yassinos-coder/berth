@@ -199,7 +199,7 @@ export type PanelToAgent =
 export type AgentToPanel =
   | { type: 'Enrolled'; agentId: string; serverSpecs: ServerSpecs }
   | { type: 'CertificateRenewal'; csr: string }
-  | { type: 'ServiceStatus'; serviceId: string; state: ServiceState; containerId?: string; deployed: boolean }
+  | { type: 'ServiceStatus'; serviceId: string; state: ServiceState; containerId?: string; deployed: boolean; revision?: string }
   | { type: 'BuildProgress'; serviceId: string; stage: string; logChunk: string }
   | { type: 'LogChunk'; serviceId: string; line: string; ts: number }
   | {
@@ -213,7 +213,7 @@ export type AgentToPanel =
   | { type: 'VolumeUsage'; volumes: VolumeUsageEntry[] }
   | { type: 'EdgeStats'; entries: EdgeStatEntry[] }
   | { type: 'HostUsage'; diskUsedGb: number; diskTotalGb: number }
-  | { type: 'ReconcileResult'; applied: string[]; failed: FailedApply[] }
+  | { type: 'ReconcileResult'; applied: string[]; failed: FailedApply[]; revisions?: Record<string, string> }
   | {
       type: 'BackupResult';
       backupId: string;

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DeploymentStatus } from '@prisma/client';
 import { AgentMessageHandler } from './agent-message.handler';
 
-function build(options: { service?: object | null; deployment?: object | null } = {}) {
+function build(options: { service?: object | null; deployment?: object | null; pending?: object[] } = {}) {
   const prisma = {
     service: {
       findFirst: vi.fn().mockResolvedValue(
@@ -10,10 +10,11 @@ function build(options: { service?: object | null; deployment?: object | null } 
       ),
     },
     deployment: {
-      findFirst: vi.fn().mockResolvedValue(
-        options.deployment === undefined
-          ? { id: 'dep1', createdAt: new Date(Date.now() - 12_000) }
-          : options.deployment,
+      findMany: vi.fn().mockResolvedValue(
+        options.pending ??
+          (options.deployment === null
+            ? []
+            : [options.deployment ?? { id: 'dep1', commitSha: null, createdAt: new Date(Date.now() - 12_000) }]),
       ),
       update: vi.fn().mockResolvedValue({}),
     },
@@ -83,10 +84,44 @@ describe('AgentMessageHandler ReconcileResult', () => {
     expect(prisma.deployment.update).not.toHaveBeenCalled();
   });
 
+  it('settles the deployment for the commit the agent built, not a newer push', async () => {
+    const createdAt = new Date(Date.now() - 12_000);
+    const { handler, prisma } = build({
+      pending: [
+        { id: 'newer-push', commitSha: 'b'.repeat(40), createdAt },
+        { id: 'built', commitSha: 'a'.repeat(40), createdAt },
+      ],
+    });
+    await handler.handle('srv', {
+      type: 'ReconcileResult',
+      applied: ['svc1'],
+      failed: [],
+      revisions: { svc1: 'a'.repeat(40) },
+    });
+    expect(prisma.deployment.update).toHaveBeenCalledTimes(1);
+    expect(prisma.deployment.update).toHaveBeenCalledWith({
+      where: { id: 'built' },
+      data: expect.objectContaining({ status: DeploymentStatus.live }),
+    });
+  });
+
+  it('leaves a newer push pending when the reconcile built an older commit', async () => {
+    const { handler, prisma } = build({
+      pending: [{ id: 'newer-push', commitSha: 'b'.repeat(40), createdAt: new Date() }],
+    });
+    await handler.handle('srv', {
+      type: 'ReconcileResult',
+      applied: ['svc1'],
+      failed: [],
+      revisions: { svc1: 'a'.repeat(40) },
+    });
+    expect(prisma.deployment.update).not.toHaveBeenCalled();
+  });
+
   it('only looks at deployments that are still in flight', async () => {
     const { handler, prisma } = build();
     await handler.handle('srv', { type: 'ReconcileResult', applied: ['svc1'], failed: [] });
-    const where = prisma.deployment.findFirst.mock.calls[0][0].where;
+    const where = prisma.deployment.findMany.mock.calls[0][0].where;
     expect(where.status.in).toEqual([
       DeploymentStatus.queued,
       DeploymentStatus.building,

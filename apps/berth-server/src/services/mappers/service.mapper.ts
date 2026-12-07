@@ -6,6 +6,7 @@ import { ReplicaPolicyValidator } from '../validators/replica-policy.validator';
 type ServiceWithServer = Service & {
   server: Pick<Server, 'name'>;
   environment?: { name: string } | null;
+  configStack?: { path: string; mode: string } | null;
   deployments?: Pick<Deployment, 'status'>[];
 };
 
@@ -52,6 +53,15 @@ export class ServiceMapper {
       alertsMuted: service.alertsMuted,
       previewOfId: service.previewOfId ?? undefined,
       prNumber: service.prNumber ?? undefined,
+      config: service.configStackId && service.configStack
+        ? {
+            stackId: service.configStackId,
+            path: service.configStack.path,
+            mode: service.configStack.mode as 'single' | 'multi',
+            key: service.configKey,
+            overrides: service.configOverrides,
+          }
+        : undefined,
       usage,
       lastDeployedAt: service.lastDeployedAt?.toISOString(),
       lastSmartResourceAt: service.lastSmartResourceAt?.toISOString(),

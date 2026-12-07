@@ -1,0 +1,30 @@
+{
+  "name": "@berth/config",
+  "version": "0.23.0",
+  "private": true,
+  "description": "berth.json config-as-code: schema, parser, overrides and export, shared by the panel, the UI and the CLI.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./berth.schema.json": "./dist/berth.schema.json"
+  },
+  "scripts": {
+    "build": "tsc && node dist/emit-json-schema.js",
+    "dev": "tsc --watch",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

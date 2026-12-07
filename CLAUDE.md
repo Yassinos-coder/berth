@@ -94,6 +94,8 @@ Nest: Controller→Service→Repository→DB. Interfaces in `interfaces/` folder
 
 **Also built:** DNS pre-check when adding a proxy host (`proxy-hosts/dns-check`), a deploy-progress stepper (agent emits `==> ...` stage markers into the build log; UI derives Clone/Build/Start/Health from them), org-level alert thresholds plus per-service mute (`metrics/alert-settings`), and environment grouping (Environments are the grouping; services can be filtered/grouped by them, and PR previews go into the environment flagged preview).
 
+**Config as code (v0.23).** A `berth.json` (single service, or a `services` map for a stack) sets build/deploy/resources/networking/volume/env/secret names/previews/alerts. Shared package `packages/config` (`@berth/config`, Zod schema + parser + overrides + exporter, JSON Schema published on Pages). Panel module `config-as-code/`: detection on New service (prefill, "berth.json detected"), the file re-read at the pushed commit on every push and redeploy, panel edits kept as **overrides** that win over the file (revert, copy updated file), paste/import for image and template stacks, `berth init`/`validate`/`config` CLI and MCP tools. Secret values never go in the file. Guide: `docs/guides/config-as-code.md`.
+
 Still stubbed: nothing user-facing from the original list.
 
 ### mTLS / cert issuance (RESOLVED)

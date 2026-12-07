@@ -20,6 +20,7 @@ import { CertificateRenewalService } from '../pki/certificate-renewal.service';
 import { AutoRollbackService } from '../rollback/auto-rollback.service';
 import { VolumeUsageService } from '../volumes/volume-usage.service';
 import { EdgeTrafficService } from '../../metrics/services/edge-traffic.service';
+import { PendingDeployment } from './pending-deployment.util';
 
 @Injectable()
 export class AgentMessageHandler {
@@ -49,7 +50,7 @@ export class AgentMessageHandler {
         await this.certificateRenewal.issue(serverId, message.csr);
         return;
       case 'ServiceStatus':
-        await this.onServiceStatus(serverId, message.serviceId, message.state, message.deployed);
+        await this.onServiceStatus(serverId, message.serviceId, message.state, message.deployed, message.revision);
         return;
       case 'LogChunk':
         this.telemetry.appendLog(message.serviceId, {
@@ -104,7 +105,7 @@ export class AgentMessageHandler {
         );
         return;
       case 'ReconcileResult':
-        await this.onReconcileResult(serverId, message.applied, message.failed);
+        await this.onReconcileResult(serverId, message.applied, message.failed, message.revisions ?? {});
         return;
       case 'BackupResult':
         await this.onBackupResult(message);
@@ -132,6 +133,7 @@ export class AgentMessageHandler {
     serverId: string,
     applied: string[],
     failed: FailedApply[],
+    revisions: Record<string, string>,
   ): Promise<void> {
     if (failed.length > 0) {
       this.logger.warn(
@@ -150,13 +152,7 @@ export class AgentMessageHandler {
       });
       if (!service) continue;
 
-      const deployment = await this.prisma.deployment.findFirst({
-        where: {
-          serviceId,
-          status: { in: [DeploymentStatus.queued, DeploymentStatus.building, DeploymentStatus.deploying] },
-        },
-        orderBy: { createdAt: 'desc' },
-      });
+      const deployment = await this.pendingDeployment(serviceId, revisions[serviceId]);
       if (!deployment) continue;
 
       const reason = reasons.get(serviceId);
@@ -264,6 +260,7 @@ export class AgentMessageHandler {
     serviceId: string,
     state: string,
     deployed: boolean,
+    revision?: string,
   ): Promise<void> {
     // `deployed` means this reconcile cut traffic over to a new container, so
     // the old container's output no longer belongs in the live log.
@@ -279,13 +276,7 @@ export class AgentMessageHandler {
       });
       if (!service) return;
 
-      const deployment = await this.prisma.deployment.findFirst({
-        where: {
-          serviceId,
-          status: { in: [DeploymentStatus.queued, DeploymentStatus.building, DeploymentStatus.deploying] },
-        },
-        orderBy: { createdAt: 'desc' },
-      });
+      const deployment = await this.pendingDeployment(serviceId, revision);
       const isRunning = state === ServiceState.running;
 
       if (deployment) {
@@ -321,6 +312,20 @@ export class AgentMessageHandler {
         );
       }
     }
+  }
+
+  // The newest pending deployment is not always the one a reconcile built: a
+  // reconcile already in flight can report after a push queued a newer commit.
+  // The agent says which revision it applied, so settle that commit's row.
+  private async pendingDeployment(serviceId: string, revision?: string) {
+    const pending = await this.prisma.deployment.findMany({
+      where: {
+        serviceId,
+        status: { in: [DeploymentStatus.queued, DeploymentStatus.building, DeploymentStatus.deploying] },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return PendingDeployment.pick(pending, revision);
   }
 }
 

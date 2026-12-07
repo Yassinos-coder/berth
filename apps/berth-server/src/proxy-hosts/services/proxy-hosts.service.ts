@@ -12,6 +12,7 @@ import { CreateProxyHostDto } from '../dto/create-proxy-host.dto';
 import { UpdateProxyHostDto } from '../dto/update-proxy-host.dto';
 import type { AuthenticatedUser } from '../../common/interfaces';
 import type { ProxyHostDto } from '../interfaces';
+import { ConfigApplyService } from '../../config-as-code/services/config-apply.service';
 
 @Injectable()
 export class ProxyHostsService {
@@ -19,6 +20,7 @@ export class ProxyHostsService {
     private readonly repository: ProxyHostRepository,
     private readonly registry: AgentRegistry,
     private readonly prisma: PrismaService,
+    private readonly configApply?: ConfigApplyService,
   ) {}
 
   async list(orgId: string): Promise<ProxyHostDto[]> {
@@ -47,6 +49,7 @@ export class ProxyHostsService {
       }),
     );
     await this.registry.reconcileServer(service.serverId);
+    await this.configApply?.recordOverrides(user.orgId, dto.serviceId);
     return ProxyHostMapper.toDto(host);
   }
 
@@ -84,6 +87,8 @@ export class ProxyHostsService {
     const servers = new Set([existing.service.serverId]);
     if (target) servers.add(target.serverId);
     await Promise.all([...servers].map((serverId) => this.registry.reconcileServer(serverId)));
+    await this.configApply?.recordOverrides(user.orgId, existing.serviceId);
+    if (target) await this.configApply?.recordOverrides(user.orgId, target.id);
     return ProxyHostMapper.toDto(updated);
   }
 
@@ -92,6 +97,8 @@ export class ProxyHostsService {
     if (!existing) throw new NotFoundException('Proxy host not found');
     await this.repository.delete(orgId, id);
     await this.registry.reconcileServer(existing.service.serverId);
+    // berth.json manages domains too, so a panel edit here can be an override.
+    await this.configApply?.recordOverrides(orgId, existing.serviceId);
   }
 
   private async persist<T>(fn: () => Promise<T>): Promise<T> {

@@ -16,6 +16,8 @@ export class DeploymentMapper {
       commitMessage: deployment.commitMessage ?? undefined,
       author: deployment.author ?? undefined,
       durationSeconds: deployment.durationSeconds ?? undefined,
+      configPath: deployment.configPath ?? undefined,
+      configError: deployment.configError ?? undefined,
       createdAt: deployment.createdAt.toISOString(),
     };
   }

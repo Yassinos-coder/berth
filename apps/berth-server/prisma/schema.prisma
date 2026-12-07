@@ -146,6 +146,7 @@ model Organization {
   sourceCredentials    SourceCredential[]
   auditEvents          AuditEvent[]
   statusPages          StatusPage[]
+  configStacks         ConfigStack[]
 }
 
 model NotificationChannel {
@@ -295,10 +296,39 @@ model Server {
   offlineAlertedAt  DateTime?
   createdAt         DateTime    @default(now())
 
-  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  services Service[]
+  org          Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  services     Service[]
+  configStacks ConfigStack[]
 
   @@index([orgId])
+}
+
+// One berth.json. Every service it declares links back here, so a push to
+// repo+branch re-reads the file once and applies it to all of them. A stack
+// without a repo came from a pasted file and changes only when re-applied.
+model ConfigStack {
+  id            String    @id @default(cuid())
+  orgId         String
+  serverId      String
+  environmentId String?
+  repo          String?
+  branch        String?
+  path          String    @default("berth.json")
+  mode          String
+  lastSha       String?
+  lastError     String?
+  lastAppliedAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  server      Server       @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  environment Environment? @relation(fields: [environmentId], references: [id], onDelete: SetNull)
+  services    Service[]
+
+  @@index([orgId])
+  @@index([serverId])
+  @@index([environmentId])
+  @@index([repo, branch])
 }
 
 model Service {
@@ -352,12 +382,20 @@ model Service {
   alertsMuted          Boolean    @default(false)
   previewOfId          String?
   prNumber             Int?
+  // Config as code: the file entry this service follows (configKey is null
+  // in a single-service file), the file's settings as last read, and the
+  // settings changed in the panel that win over the file.
+  configStackId        String?
+  configKey            String?
+  configSnapshot       Json?
+  configOverrides      String[]   @default([])
   createdAt        DateTime   @default(now())
 
   org                Organization        @relation(fields: [orgId], references: [id], onDelete: Cascade)
   server             Server              @relation(fields: [serverId], references: [id], onDelete: Cascade)
   registryCredential RegistryCredential? @relation(fields: [registryCredentialId], references: [id], onDelete: SetNull)
   environment        Environment?        @relation(fields: [environmentId], references: [id], onDelete: SetNull)
+  configStack        ConfigStack?        @relation(fields: [configStackId], references: [id], onDelete: SetNull)
   previewOf          Service?            @relation("ServicePreviews", fields: [previewOfId], references: [id], onDelete: Cascade)
   previews           Service[]           @relation("ServicePreviews")
   envVars            EnvVar[]
@@ -372,6 +410,7 @@ model Service {
   @@index([registryCredentialId])
   @@index([environmentId])
   @@index([previewOfId])
+  @@index([configStackId])
   @@unique([previewOfId, prNumber])
 }
 
@@ -478,8 +517,9 @@ model Environment {
   preview     Boolean  @default(false)
   createdAt   DateTime @default(now())
 
-  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  services Service[]
+  org          Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  services     Service[]
+  configStacks ConfigStack[]
 
   @@unique([orgId, slug])
   @@index([orgId])
@@ -583,6 +623,10 @@ model Deployment {
   commitMessage   String?
   author          String?
   durationSeconds Int?
+  // Set when the deploy read a berth.json: which file, and why it was
+  // rejected when the file was invalid.
+  configPath      String?
+  configError     String?
   createdAt       DateTime          @default(now())
 
   org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)

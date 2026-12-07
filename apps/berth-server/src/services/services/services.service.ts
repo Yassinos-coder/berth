@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  forwardRef,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -38,6 +40,9 @@ import { GithubAppService } from '../../github-app/github-app.service';
 import type { GithubCommitDto } from '../../github-app/interfaces';
 import type { AuthenticatedUser } from '../../common/interfaces';
 import { InternalDomainUtil } from '../../common/utils/internal-domain.util';
+import { ConfigApplyService } from '../../config-as-code/services/config-apply.service';
+import { ConfigSyncService } from '../../config-as-code/services/config-sync.service';
+import { ConfigStackRepository } from '../../config-as-code/repositories/config-stack.repository';
 import type { LogLine, MetricPeak, MetricPoint, ServiceDto } from '../interfaces';
 
 function emptyToNull(value?: string): string | null | undefined {
@@ -74,6 +79,10 @@ export class ServicesService {
     private readonly registryCredentials: RegistryCredentialRepository,
     private readonly replicaEngine: ReplicaEngineService,
     private readonly github: GithubAppService,
+    private readonly configApply?: ConfigApplyService,
+    @Inject(forwardRef(() => ConfigSyncService))
+    private readonly configSync?: ConfigSyncService,
+    private readonly configStacks?: ConfigStackRepository,
   ) {}
 
   private readonly logger = new Logger(ServicesService.name);
@@ -111,9 +120,14 @@ export class ServicesService {
     return this.telemetry.getDailyPeak(id);
   }
 
+  /**
+   * `deferReconcile` lets a caller create several services (a berth.json
+   * stack) and reconcile once, after all of them and their references exist.
+   */
   async create(
     user: AuthenticatedUser,
     dto: CreateServiceDto,
+    options: { deferReconcile?: boolean } = {},
   ): Promise<ServiceDto> {
     const server = await this.servers.findById(user.orgId, dto.serverId);
     if (!server) throw new BadRequestException('Target server not found');
@@ -182,7 +196,7 @@ export class ServicesService {
       actor: user.id,
     });
 
-    await this.registry.reconcileServer(dto.serverId);
+    if (!options.deferReconcile) await this.registry.reconcileServer(dto.serverId);
     return ServiceMapper.toDto(service, this.usageFor(service.id));
   }
 
@@ -315,7 +329,7 @@ export class ServicesService {
           : 'Service settings updated.',
       actor: user.id,
     });
-    return ServiceMapper.toDto(updated, this.usageFor(updated.id));
+    return this.withConfigOverrides(updated);
   }
 
   async scale(
@@ -365,7 +379,7 @@ export class ServicesService {
       actor: user.id,
     });
 
-    return ServiceMapper.toDto(updated, this.usageFor(updated.id));
+    return this.withConfigOverrides(updated);
   }
 
   async getEnv(
@@ -404,6 +418,7 @@ export class ServicesService {
       detail: `${cleaned.length} variable(s) — redeploy to apply.`,
       actor: user.id,
     });
+    if (service.configStackId) await this.configApply?.recordOverrides(user.orgId, id);
     return this.getEnv(user.orgId, id);
   }
 
@@ -467,6 +482,11 @@ export class ServicesService {
     const service = await this.repository.findById(user.orgId, id);
     if (!service) throw new NotFoundException('Service not found');
 
+    // A redeploy checks berth.json first: a rejected file must leave the
+    // service exactly as it was, state included.
+    const head = action === 'redeploy' ? await this.redeployCommit(service) : null;
+    if (action === 'redeploy') await this.applyConfigFile(user, service, head);
+
     const nextState =
       action !== 'redeploy'
         ? ACTION_STATE[action]
@@ -489,7 +509,6 @@ export class ServicesService {
 
     if (action === 'redeploy') {
       await this.deployments.clearServiceCommitPin(user.orgId, id);
-      const head = await this.redeployCommit(service);
       if (head) await this.repository.setSpecHash(user.orgId, id, head.sha);
       await this.deployments.create({
         orgId: user.orgId,
@@ -539,6 +558,57 @@ export class ServicesService {
       this.logger.warn(`redeploy of ${service.id} could not read the branch head: ${String(error)}`);
       return null;
     }
+  }
+
+  /**
+   * A redeploy of a service a berth.json manages re-reads the file at the
+   * commit it builds. A rejected file fails the deploy with the reason
+   * instead of quietly building with stale settings.
+   */
+  private async applyConfigFile(
+    user: AuthenticatedUser,
+    service: { id: string; orgId: string; configStackId: string | null; branch: string | null },
+    head: GithubCommitDto | null,
+  ): Promise<void> {
+    if (!service.configStackId || !this.configSync || !this.configStacks) return;
+    const stack = await this.configStacks.findById(user.orgId, service.configStackId);
+    if (!stack?.repo || !head) return;
+
+    let text: string | null;
+    try {
+      text = await this.github.readFile(user.orgId, stack.repo, head.sha, stack.path);
+    } catch (error) {
+      // Same rule as the branch head: GitHub being down must not block a redeploy.
+      this.logger.warn(`redeploy of ${service.id} could not read ${stack.path}: ${String(error)}`);
+      return;
+    }
+    const result = await this.configSync.syncStack(stack, { sha: head.sha, text }, user);
+    const failure = result.failed.get(service.id);
+    if (!failure) return;
+
+    await this.configStacks.recordFailedDeployment({
+      orgId: user.orgId,
+      serviceId: service.id,
+      trigger: 'redeploy',
+      branch: service.branch ?? undefined,
+      commitSha: head.sha,
+      commitMessage: head.message,
+      author: user.id,
+      configPath: stack.path,
+      configError: failure,
+    });
+    throw new BadRequestException(failure);
+  }
+
+  /** Panel edits to settings a berth.json manages become overrides. */
+  private async withConfigOverrides(
+    service: Parameters<typeof ServiceMapper.toDto>[0] & { orgId: string },
+  ): Promise<ServiceDto> {
+    if (!service.configStackId || !this.configApply) {
+      return ServiceMapper.toDto(service, this.usageFor(service.id));
+    }
+    const overrides = await this.configApply.recordOverrides(service.orgId, service.id);
+    return ServiceMapper.toDto({ ...service, configOverrides: overrides }, this.usageFor(service.id));
   }
 
   async remove(orgId: string, id: string): Promise<void> {

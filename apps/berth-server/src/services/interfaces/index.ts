@@ -61,6 +61,15 @@ export interface ServiceDto {
   volumeUsage?: { usedMb: number; totalMb: number; at: string };
   previewOfId?: string;
   prNumber?: number;
+  /** Set when a berth.json manages this service. */
+  config?: {
+    stackId: string;
+    path: string;
+    mode: 'single' | 'multi';
+    key: string | null;
+    /** Settings changed in the panel that win over the file. */
+    overrides: string[];
+  };
   usage: { cpuPct: number; memMb: number };
   lastDeployedAt?: string;
   lastSmartResourceAt?: string;

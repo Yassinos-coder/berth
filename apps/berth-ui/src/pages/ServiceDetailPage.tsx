@@ -40,6 +40,7 @@ import { ServiceDomains } from '@/features/services/ServiceDomains';
 import { PlatformPicker } from '@/features/services/PlatformPicker';
 import { MoveServiceCard } from '@/features/services/MoveServiceCard';
 import { ReleaseCommandSettings } from '@/features/services/ReleaseCommandSettings';
+import { ServiceConfigCard } from '@/features/config/ServiceConfigCard';
 import {
   KIND_META,
   builderLabel,
@@ -452,6 +453,7 @@ export function ServiceDetailPage() {
               </TabsContent>
 
               <TabsContent value="settings" className="mt-4 space-y-4">
+                {!svc.previewOfId ? <ServiceConfigCard service={svc} /> : null}
                 {svc.source.kind === 'git' ? (
                   <BuildSettings
                     serviceId={svc.id}
