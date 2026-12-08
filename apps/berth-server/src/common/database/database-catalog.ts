@@ -64,7 +64,7 @@ export const DATABASE_TEMPLATES: Record<string, DatabaseTemplate> = {
   redis: {
     kind: 'redis',
     image: 'redis',
-    defaultTag: '7-alpine',
+    defaultTag: '8.12-alpine',
     port: 6379,
     scheme: 'redis',
     volumePath: '/data',

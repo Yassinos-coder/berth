@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ShieldModule } from 'nestjs-shield';
 import configuration from './config/configuration';
+import { ShieldClientKey } from './common/utils/shield-client-key.util';
 import { PrismaModule } from './prisma/prisma.module';
 import { CryptoModule } from './common/crypto/crypto.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
@@ -21,17 +22,36 @@ import { AccessModule } from './domains/access.module';
       envFilePath: ['../../.env'],
       load: [configuration],
     }),
-    ShieldModule.forRoot({
-      rateLimit: { algorithm: 'token-bucket', limit: 120, ttl: 60_000 },
-      autoBan: {
-        threshold: 20,
-        window: 60_000,
-        banDuration: 5 * 60_000,
-        escalate: true,
-        maxBanDuration: 60 * 60_000,
+    ShieldModule.forRootAsync({
+      inject: [ConfigService],
+      // The shield types the factory's arguments as unknown.
+      useFactory: (...args: unknown[]) => {
+        const config = args[0] as ConfigService;
+        const redisUrl = config.get<string>('redisUrl');
+        const jwtSecret = config.get<string>('jwtSecret') ?? '';
+        return {
+          // Redis keeps counters and bans across restarts. If it goes down the
+          // shield keeps counting in memory instead of failing requests.
+          storage: redisUrl ? { type: 'redis' as const, url: redisUrl, keyPrefix: 'berth' } : 'memory',
+          // Signed-in users are counted per user and never rate-limited, so
+          // they can never collect the rejections that lead to an auto-ban.
+          ipResolver: (req) => ShieldClientKey.resolve(req, jwtSecret),
+          rateLimit: {
+            algorithm: 'token-bucket' as const,
+            limit: 120,
+            ttl: 60_000,
+            skip: (req) => ShieldClientKey.isSignedIn(req, jwtSecret),
+          },
+          autoBan: {
+            threshold: 20,
+            window: 60_000,
+            banDuration: 5 * 60_000,
+            escalate: true,
+            maxBanDuration: 60 * 60_000,
+          },
+          payload: { maxBodyBytes: 1_000_000 },
+        };
       },
-      slowDown: { delayAfter: 60, delayMs: 250, maxDelayMs: 2_000 },
-      payload: { maxBodyBytes: 1_000_000 },
     }),
     PrismaModule,
     CryptoModule,

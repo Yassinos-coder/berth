@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.24.0] - 2026-12-08
+
+### Added
+
+- The nestjs-shield admin dashboard can be turned on at `/api/shield/admin` with `SHIELD_DASH=true`, `SHIELD_ADMIN_USER` and `SHIELD_ADMIN_PASSWORD` in the panel's `.env`. It shows traffic, blocked requests and active bans, and lets you unban an address, change limits or switch on under-attack mode without a redeploy. It stays reachable while your IP is banned.
+
+### Changed
+
+- Rate limits, slow-down counters and bans are kept in the panel's Redis instead of server memory, so they survive a server restart. If Redis is unreachable the shield keeps counting in memory instead of failing requests.
+- Signed-in users are no longer rate-limited and can't be auto-banned. The dashboard polls the API many times a minute per open tab, which could add up to a ban on the owner's own IP. A valid session is now counted per user, and an IP ban (for example from a script looping on the same network) doesn't lock out a signed-in browser. Anonymous traffic keeps the 120 requests a minute per IP limit and auto-ban.
+- Slow-down now applies only to the credential routes (login, MFA, accept invite, forgot and reset password), instead of every request.
+- The panel's Redis is upgraded from 7 to 8.12, and new Redis database services default to `8.12-alpine`. Existing Redis services keep their tag.
+
 ## [0.23.1] - 2026-12-08
 
 ### Changed

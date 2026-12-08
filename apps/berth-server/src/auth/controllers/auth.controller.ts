@@ -11,7 +11,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Response, Request, CookieOptions } from 'express';
-import { RateLimit } from 'nestjs-shield';
+import { RateLimit, SlowDown } from 'nestjs-shield';
 import { AuthService } from '../services/auth.service';
 import { RegisterDto } from '../dto/register.dto';
 import { LoginDto } from '../dto/login.dto';
@@ -73,6 +73,10 @@ function readCookie(req: Request, name: string): string | undefined {
   ];
 }
 
+// Credential guessing slows down after a few tries. Only these routes count,
+// so a signed-in dashboard polling the API is never delayed.
+const CREDENTIAL_SLOW_DOWN = { delayAfter: 10, delayMs: 250, maxDelayMs: 2_000 };
+
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -112,6 +116,7 @@ export class AuthController {
   }
 
   @Public()
+  @SlowDown(CREDENTIAL_SLOW_DOWN)
   @Post('login')
   @HttpCode(200)
   async login(
@@ -129,6 +134,7 @@ export class AuthController {
   }
 
   @Public()
+  @SlowDown(CREDENTIAL_SLOW_DOWN)
   @Post('login/verify-mfa')
   @HttpCode(200)
   async verifyMfa(
@@ -171,6 +177,7 @@ export class AuthController {
   }
 
   @Public()
+  @SlowDown(CREDENTIAL_SLOW_DOWN)
   @Post('accept-invite')
   @HttpCode(200)
   async acceptInvite(
@@ -188,6 +195,7 @@ export class AuthController {
   }
 
   @Public()
+  @SlowDown(CREDENTIAL_SLOW_DOWN)
   @Post('forgot-password')
   @HttpCode(200)
   async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<{ ok: boolean }> {
@@ -202,6 +210,7 @@ export class AuthController {
   }
 
   @Public()
+  @SlowDown(CREDENTIAL_SLOW_DOWN)
   @Post('reset-password')
   @HttpCode(200)
   async resetPassword(
