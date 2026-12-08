@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.1] - 2026-12-08
+
+### Changed
+
+- The panel server image is about 40% smaller (1.69 GB → 973 MB), so `berth-update` downloads and stores less. It now holds only the built server and its production dependencies instead of the whole repository with every app's development tools.
+- The panel server runs on Node 26 (was Node 22).
+- Bun is no longer shipped in the server image. It still installs and builds the server, and database migrations at startup now run through the Prisma CLI directly.
+
 ## [0.23.0] - 2026-12-07
 
 ### Added
