@@ -222,6 +222,12 @@ export class ServicesService {
         'Build settings only apply to git-source services',
       );
     }
+    const touchesImage = dto.image !== undefined || dto.tag !== undefined;
+    if (touchesImage && service.sourceKind !== SourceKind.image) {
+      throw new BadRequestException(
+        'Image and tag only apply to image-source services',
+      );
+    }
 
     let registryCredentialId: string | null | undefined;
     if (dto.registryCredentialId !== undefined) {
@@ -293,6 +299,8 @@ export class ServicesService {
       cpuCores: dto.resources?.cpuCores,
       memoryMb: dto.resources?.memoryMb,
       cpuShares: dto.resources?.cpuShares,
+      image: dto.image?.trim() || undefined,
+      tag: dto.tag,
       ...volumeChange,
     });
     if (update.status === 'capacity') {
@@ -324,7 +332,7 @@ export class ServicesService {
       detail:
         touchesResources
           ? 'Resource limits updated and live reconciliation requested.'
-          : touchesBuild || volumeChange
+          : touchesBuild || touchesImage || volumeChange
           ? 'Redeploy to apply the new configuration.'
           : 'Service settings updated.',
       actor: user.id,
@@ -632,6 +640,7 @@ export class ServicesService {
     const generated = DatabaseTemplateFactory.build(dto.template!, dto.name, {
       username: dto.username,
       password: dto.password,
+      tag: dto.templateTag,
     });
     return {
       orgId: user.orgId,

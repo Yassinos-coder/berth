@@ -18,9 +18,16 @@ export interface ServerSummary {
   [key: string]: unknown;
 }
 
+export interface EnrollmentSummary {
+  token: string;
+  installCommand: string;
+  expiresAt: string;
+}
+
 export interface ProxyHostSummary {
   id: string;
   domain: string;
+  path?: string;
   [key: string]: unknown;
 }
 

@@ -114,6 +114,11 @@ export class CreateServiceDto {
   @IsString()
   environmentId?: string;
 
+  /** Image tag for a database template, e.g. "18-alpine". Defaults to the template's tag. */
+  @IsOptional()
+  @IsString()
+  templateTag?: string;
+
   @IsOptional()
   @IsString()
   username?: string;

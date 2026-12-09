@@ -6,6 +6,7 @@ import type {
   DeploymentSummary,
   EnvEntry,
   LogLine,
+  EnrollmentSummary,
   ProxyHostSummary,
   ServerSummary,
   ServiceAction,
@@ -40,6 +41,75 @@ export class BerthApiClient {
 
   async findService(reference: string): Promise<ServiceSummary> {
     return ServiceResolverUtil.resolve(await this.listServices(), reference);
+  }
+
+  async findServer(reference: string): Promise<ServerSummary> {
+    const wanted = reference.trim().toLowerCase();
+    const servers = await this.listServers();
+    const match = servers.find((item) => item.id === reference || item.name.toLowerCase() === wanted);
+    if (!match) throw new Error(`No server "${reference}". Known: ${servers.map((item) => item.name).join(', ') || 'none'}`);
+    return match;
+  }
+
+  async findProxyHost(domain: string, path = '/'): Promise<ProxyHostSummary> {
+    const wanted = domain.trim().toLowerCase();
+    const match = (await this.listProxyHosts()).find(
+      (host) => host.domain.toLowerCase() === wanted && (host.path ?? '/') === path,
+    );
+    if (!match) throw new Error(`No proxy host for ${domain}${path === '/' ? '' : path}`);
+    return match;
+  }
+
+  createProxyHost(body: Record<string, unknown>): Promise<ProxyHostSummary> {
+    return this.request<ProxyHostSummary>('POST', '/proxy-hosts', body);
+  }
+
+  updateProxyHost(id: string, body: Record<string, unknown>): Promise<ProxyHostSummary> {
+    return this.request<ProxyHostSummary>('PATCH', `/proxy-hosts/${encodeURIComponent(id)}`, body);
+  }
+
+  deleteProxyHost(id: string): Promise<void> {
+    return this.request<void>('DELETE', `/proxy-hosts/${encodeURIComponent(id)}`);
+  }
+
+  createService(body: Record<string, unknown>): Promise<ServiceSummary> {
+    return this.request<ServiceSummary>('POST', '/services', body);
+  }
+
+  updateService(id: string, body: Record<string, unknown>): Promise<ServiceSummary> {
+    return this.request<ServiceSummary>('PATCH', `/services/${encodeURIComponent(id)}`, body);
+  }
+
+  scaleService(id: string, body: Record<string, unknown>): Promise<ServiceSummary> {
+    return this.request<ServiceSummary>('POST', `/services/${encodeURIComponent(id)}/scale`, body);
+  }
+
+  deleteService(id: string): Promise<void> {
+    return this.request<void>('DELETE', `/services/${encodeURIComponent(id)}`);
+  }
+
+  listTemplates(): Promise<unknown> {
+    return this.request('GET', '/templates');
+  }
+
+  listEnvironments(): Promise<unknown> {
+    return this.request('GET', '/environments');
+  }
+
+  createEnvironment(body: Record<string, unknown>): Promise<unknown> {
+    return this.request('POST', '/environments', body);
+  }
+
+  assignEnvironment(serviceId: string, environmentId: string | null): Promise<unknown> {
+    return this.request('PATCH', `/environments/assign/${encodeURIComponent(serviceId)}`, { environmentId });
+  }
+
+  enrollServer(name: string, storageBudgetGb?: number): Promise<EnrollmentSummary> {
+    return this.request<EnrollmentSummary>('POST', '/servers/enroll', { name, storageBudgetGb });
+  }
+
+  reenrollServer(id: string): Promise<EnrollmentSummary> {
+    return this.request<EnrollmentSummary>('POST', `/servers/${encodeURIComponent(id)}/reenroll`);
   }
 
   serviceAction(id: string, action: ServiceAction): Promise<unknown> {

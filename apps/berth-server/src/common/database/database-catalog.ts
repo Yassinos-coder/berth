@@ -18,7 +18,7 @@ export const DATABASE_TEMPLATES: Record<string, DatabaseTemplate> = {
   postgres: {
     kind: 'postgres',
     image: 'postgres',
-    defaultTag: '16-alpine',
+    defaultTag: '18-alpine',
     port: 5432,
     scheme: 'postgresql',
     volumePath: '/var/lib/postgresql/data',

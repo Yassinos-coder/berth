@@ -5,6 +5,8 @@ import {
   type DatabaseTemplate,
 } from '../../common/database/database-catalog';
 
+const IMAGE_TAG = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/;
+
 export interface GeneratedEnvVar {
   key: string;
   value: string;
@@ -31,13 +33,17 @@ export class DatabaseTemplateFactory {
   static build(
     kind: string,
     serviceName: string,
-    overrides?: { username?: string; password?: string },
+    overrides?: { username?: string; password?: string; tag?: string },
   ): GeneratedDatabase {
     const template = DATABASE_TEMPLATES[kind];
     if (!template) {
       throw new BadRequestException(`Unknown database template "${kind}"`);
     }
 
+    const tag =
+      overrides?.tag === undefined
+        ? template.defaultTag
+        : this.validTag(overrides.tag);
     const dbName = this.sanitize(serviceName);
     // Defaults to the sanitized service name rather than a fixed constant so
     // that services sharing an SFTPGo gateway (buckets) don't collide on
@@ -65,11 +71,11 @@ export class DatabaseTemplateFactory {
 
     return {
       image: template.image,
-      tag: template.defaultTag,
+      tag,
       containerPort: template.port,
       templateKind: template.kind,
       volumeName: `${dbName}-data`,
-      volumePath: template.volumePath,
+      volumePath: this.volumePathFor(template, tag),
       env,
       command: template.command ?? [],
       targetKind: template.targetKind ?? 'database',
@@ -78,6 +84,30 @@ export class DatabaseTemplateFactory {
 
   static resolve(kind: string): DatabaseTemplate | undefined {
     return DATABASE_TEMPLATES[kind];
+  }
+
+  /**
+   * Postgres 18 moved PGDATA to /var/lib/postgresql/<major>/docker and declares
+   * /var/lib/postgresql as the volume. Mounting the old .../data path would leave
+   * the cluster on an anonymous volume that vanishes on the next redeploy.
+   */
+  private static volumePathFor(
+    template: DatabaseTemplate,
+    tag: string,
+  ): string {
+    if (template.kind !== 'postgres') return template.volumePath;
+    const major = Number.parseInt(tag, 10);
+    return Number.isInteger(major) && major >= 18
+      ? '/var/lib/postgresql'
+      : template.volumePath;
+  }
+
+  private static validTag(tag: string): string {
+    const trimmed = tag.trim();
+    if (!IMAGE_TAG.test(trimmed)) {
+      throw new BadRequestException(`"${tag}" is not a valid image tag`);
+    }
+    return trimmed;
   }
 
   private static secret(): string {
