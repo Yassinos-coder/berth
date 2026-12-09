@@ -48,7 +48,17 @@ If you cannot give the panel a domain, run the local server instead: `berth logi
 
 ### Tools
 
-`list_services`, `get_service`, `get_logs`, `get_metrics`, `list_servers`, `list_proxy_hosts`, `list_deployments`, `get_env` (secret values masked), `get_berth_json`, `validate_berth_json`, and with Deploy or Full access `restart_service`, `redeploy_service`, `start_service`, `stop_service`, `rollback_deployment`. There are no delete tools.
+Read-only access: `list_services`, `get_service`, `get_logs`, `get_metrics`, `list_servers`, `list_proxy_hosts`, `list_templates`, `list_environments`, `list_deployments`, `get_env` (secret values masked), `get_berth_json`, `validate_berth_json`.
+
+Deploy or Full access adds the tools that run the platform, so an assistant can set one up from nothing:
+
+- Services: `create_service` (from a template such as `postgres` with `templateTag`, a Docker image, or a GitHub repository), `update_service` (image and tag, build settings, resources, storage, replicas), `scale_service`, `delete_service`, `restart_service`, `redeploy_service`, `start_service`, `stop_service`, `rollback_deployment`.
+- Variables: `set_env` adds, changes or removes variables without touching the others. Secret values are never returned.
+- Domains: `create_proxy_host`, `update_proxy_host`, `delete_proxy_host`. A path such as `/api` routes to a different service than `/`; the path is not stripped.
+- Grouping: `create_environment`, `assign_environment`.
+- Servers: `enroll_server` returns the one-time install command for a new VPS. It needs Full access, because only owners and admins can add servers.
+
+`delete_service` and `delete_proxy_host` refuse to run unless called with `confirm: true`. A token never does more than its owner's role allows.
 
 ## Security notes
 

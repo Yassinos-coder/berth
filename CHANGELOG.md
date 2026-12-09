@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.26.0] - 2026-12-09
+
+### Added
+
+- An assistant connected over MCP can now set up and run the whole platform, not only read it. New tools: `create_service` (from a template, a Docker image or a GitHub repository), `update_service`, `scale_service`, `delete_service`, `set_env`, `create_proxy_host`, `update_proxy_host`, `delete_proxy_host`, `create_environment`, `assign_environment`, `enroll_server`, plus `list_templates` and `list_environments`. They need a Deploy or Full token; `enroll_server` needs Full, and a token never does more than its owner's role. Deletes refuse to run without `confirm: true`.
+- `set_env` adds, changes or removes variables one at a time, so existing secrets are never overwritten or echoed back.
+- Database templates accept a version (`templateTag`, for example `18-alpine`), and image services can have their image and tag changed from settings or the API. A tag must be a plain tag name.
+
+### Changed
+
+- New Postgres databases default to Postgres 18. Version 18 keeps its data under `/var/lib/postgresql`, so Berth now mounts the volume there; mounting the old `/data` path would have lost the database on the next redeploy. Existing databases are not touched.
+
 ## [0.25.0] - 2026-12-09
 
 ### Added

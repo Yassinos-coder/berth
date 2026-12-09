@@ -38,4 +38,4 @@ The login is stored in `~/.config/berth/config.json` (mode 600). `BERTH_URL` and
 }
 ```
 
-Tools: `list_services`, `get_logs`, `list_deployments`, `get_env` (secrets masked), `restart_service`, `redeploy_service`, `start_service`, `stop_service`, `rollback_deployment`. Variables cannot be written through MCP. The token's panel role applies to every call.
+Tools: read tools (`list_services`, `get_service`, `get_logs`, `get_env` with secrets masked, `list_proxy_hosts`, `list_templates` and more) and, with a Deploy or Full token, the tools that change things: `create_service`, `update_service`, `set_env`, `create_proxy_host`, `restart_service`, `redeploy_service`, `rollback_deployment` and others. Deletes need `confirm: true`. The token's panel role applies to every call. See the API, tokens and MCP guide for the full list.
