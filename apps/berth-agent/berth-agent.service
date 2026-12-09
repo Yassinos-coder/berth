@@ -42,19 +42,16 @@ SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources @obsolete
 # Builds run under `nice`, which needs the one @resources call allowed back.
 SystemCallFilter=setpriority
-# Sized volumes are ext4 image files loop-mounted by the agent (mount -t ext4 -o loop). The mount
-# syscalls are outside @system-service, so they are allowed back here, after the deny list above.
-SystemCallFilter=@mount
-# CAP_SYS_ADMIN is what mount(2) and loop devices require; CAP_LINUX_IMMUTABLE lets the agent mark an
-# unmounted mount point immutable so nothing is written to the bare directory. The agent already
-# runs as root with the Docker socket, so this widens the sandbox without widening what it can reach.
-CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_CHOWN CAP_DAC_OVERRIDE CAP_SYS_ADMIN CAP_LINUX_IMMUTABLE
+# Sized volumes are ext4 images loop-mounted at /var/lib/berth/mounts. The agent does NOT mount them itself:
+# this unit gets a private mount namespace, so a mount made here would never reach the host or Docker.
+# It asks systemd to run `mount`/`umount` as a transient unit instead (`systemd-run`), so the agent needs
+# neither CAP_SYS_ADMIN nor the mount syscalls. CAP_LINUX_IMMUTABLE only lets it mark an unmounted mount
+# point immutable (chattr +i), so nothing is written to the bare directory.
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_CHOWN CAP_DAC_OVERRIDE CAP_LINUX_IMMUTABLE
 # `true` keeps /usr and /boot read-only but leaves /etc writable: the agent adds sized volumes to
 # /etc/fstab (temp file + rename inside /etc) so they remount after a reboot. `full` made /etc read-only.
 ProtectSystem=true
 ReadWritePaths=/etc/berth
-# Mounts made here must be visible to Docker, which binds the volume from the host namespace.
-MountFlags=shared
 UMask=0077
 
 # Runaway protection (headroom for the docker/railpack build client)

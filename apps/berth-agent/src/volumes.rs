@@ -10,8 +10,16 @@ pub const DEFAULT_DATA_ROOT: &str = "/var/lib/berth";
 const DEFAULT_FSTAB: &str = "/etc/fstab";
 const GB: u64 = 1024 * 1024 * 1024;
 const HELPER_IMAGE: &str = "alpine:3.20";
-const REQUIRED_TOOLS: [&str; 8] = [
-    "truncate", "mkfs.ext4", "e2fsck", "resize2fs", "debugfs", "mount", "umount", "findmnt",
+const REQUIRED_TOOLS: [&str; 9] = [
+    "truncate",
+    "mkfs.ext4",
+    "e2fsck",
+    "resize2fs",
+    "debugfs",
+    "mount",
+    "umount",
+    "findmnt",
+    "systemd-run",
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,6 +28,8 @@ pub struct Step {
     pub args: Vec<String>,
     pub ok_exit_codes: Vec<i32>,
     pub optional: bool,
+    /// Run through systemd so the command executes in the host's mount namespace (see `command_line`).
+    pub host_ns: bool,
 }
 
 impl Step {
@@ -28,7 +38,27 @@ impl Step {
     }
 
     fn owned(program: &str, args: Vec<String>) -> Self {
-        Self { program: program.to_string(), args, ok_exit_codes: vec![0], optional: false }
+        Self { program: program.to_string(), args, ok_exit_codes: vec![0], optional: false, host_ns: false }
+    }
+
+    /// The agent's unit is sandboxed into a private mount namespace, so a mount made by the agent itself is
+    /// invisible to the host and to Docker. A transient unit started by systemd runs on the host instead;
+    /// `--wait` returns the command's exit code and `--pipe` its output.
+    fn on_host(mut self) -> Self {
+        self.host_ns = true;
+        self
+    }
+
+    /// The program and arguments that are actually executed.
+    pub fn command_line(&self) -> (String, Vec<String>) {
+        if !self.host_ns {
+            return (self.program.clone(), self.args.clone());
+        }
+        let mut args: Vec<String> =
+            ["--quiet", "--wait", "--collect", "--pipe", "--"].iter().map(|arg| arg.to_string()).collect();
+        args.push(self.program.clone());
+        args.extend(self.args.iter().cloned());
+        ("systemd-run".to_string(), args)
     }
 
     fn ok_codes(mut self, codes: &[i32]) -> Self {
@@ -134,11 +164,11 @@ fn rmdir_lost_found(image: &str) -> Action {
 }
 
 fn mount_step(image: &str, mount_point: &str) -> Action {
-    Action::Run(Step::new("mount", &["-t", "ext4", "-o", "loop,nofail", image, mount_point]))
+    Action::Run(Step::new("mount", &["-t", "ext4", "-o", "loop,nofail", image, mount_point]).on_host())
 }
 
 fn unmount_step(mount_point: &str) -> Action {
-    Action::Run(Step::new("umount", &[mount_point]).optional())
+    Action::Run(Step::new("umount", &[mount_point]).optional().on_host())
 }
 
 fn volume_create_step(docker: &str, mount_point: &str, name: &str) -> Action {
@@ -381,7 +411,7 @@ impl VolumeManager {
     async fn discard_partial(&self, root: &str, name: &str) {
         let mount = mount_point(root, name);
         let _ = Command::new(&self.docker_bin).args(["volume", "rm", "-f", name]).output().await;
-        let _ = Command::new("umount").arg(&mount).output().await;
+        let _ = self.run(&[unmount_step(&mount)]).await;
         let _ = Command::new("chattr").args(["-i", &mount]).output().await;
         let _ = std::fs::remove_dir(&mount);
         let _ = std::fs::remove_file(image_path(root, name));
@@ -494,7 +524,8 @@ impl VolumeManager {
             match action {
                 Action::FstabAdd { image, mount_point } => self.fstab_add(image, mount_point)?,
                 Action::Run(step) => {
-                    let output = Command::new(&step.program).args(&step.args).output().await?;
+                    let (program, args) = step.command_line();
+                    let output = Command::new(&program).args(&args).output().await?;
                     let code = output.status.code().unwrap_or(-1);
                     if step.ok_exit_codes.contains(&code) || step.optional {
                         continue;
@@ -534,6 +565,36 @@ mod tests {
     }
 
     use super::*;
+
+    // The agent runs in a private mount namespace (ProtectSystem etc.). A mount made there never reaches
+    // the host, so Docker would bind the bare directory and write to the root disk with no quota.
+    #[test]
+    fn mounts_and_unmounts_run_in_the_host_namespace() {
+        let mount = mount_step("/v/a.img", "/m/a");
+        let unmount = unmount_step("/m/a");
+        for action in [mount, unmount] {
+            let Action::Run(step) = action else { panic!("a command step") };
+            assert!(step.host_ns, "{} must run on the host", step.program);
+            let (program, args) = step.command_line();
+            assert_eq!(program, "systemd-run");
+            assert!(args.contains(&"--wait".to_string()), "the exit code must come back");
+            assert!(args.contains(&"--pipe".to_string()), "mount's error text must come back");
+            let tail = args.iter().position(|arg| arg == &step.program).expect("the real command follows");
+            assert_eq!(&args[tail + 1..], &step.args[..]);
+        }
+    }
+
+    #[test]
+    fn other_steps_run_where_they_are() {
+        let step = Step::new("truncate", &["-s", "1G", "/v/a.img"]);
+        assert!(!step.host_ns);
+        assert_eq!(step.command_line(), ("truncate".to_string(), vec!["-s".to_string(), "1G".to_string(), "/v/a.img".to_string()]));
+    }
+
+    #[test]
+    fn systemd_run_is_a_required_tool() {
+        assert!(REQUIRED_TOOLS.contains(&"systemd-run"));
+    }
 
     #[cfg(unix)]
     #[test]

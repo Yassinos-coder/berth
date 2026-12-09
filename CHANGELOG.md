@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Databases and services with a sized volume (for example a 5 GB Postgres) no longer sit at "Crashed" without ever starting. The agent's systemd sandbox blocked the loop mount that sized volumes use, and made `/etc` read-only so the volume could not be added to `/etc/fstab`. The unit now allows the mount calls, `CAP_SYS_ADMIN` and writes to `/etc`, and mounts reach the host so Docker can use them. The installer applies the new unit on the next `berth-update`.
+- Databases and services with a sized volume (for example a 5 GB Postgres) no longer sit at "Crashed" without ever starting. The agent's systemd sandbox blocked the loop mount that sized volumes use, and made `/etc` read-only so the volume could not be added to `/etc/fstab`. The agent now has Systemd run `mount` and `umount` on the host (a mount made inside its own sandbox would never reach Docker), and `/etc` is writable for fstab. The agent's sandbox does not gain `CAP_SYS_ADMIN`. The installer applies the new unit on the next `berth-update`.
 - Rewriting `/etc/fstab` no longer turns it into a `0600` file; it keeps its mode (new files get `0644`).
 - The CLI guide said tokens start with `berth_`; they start with `brth_`.
 

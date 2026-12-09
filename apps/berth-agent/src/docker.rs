@@ -2709,24 +2709,19 @@ mod service_unit_tests {
         assert!(allowed > denied, "a later line is what overrides the deny list");
     }
 
-    // Sized volumes are loop-mounted ext4 images. Without these the agent's mount step dies
-    // inside the sandbox and the container never starts (the service shows as crashed).
+    // Sized volumes are loop-mounted ext4 images. The agent must not mount them from inside its own
+    // sandbox (the mount would stay in its private namespace and Docker would bind a bare directory), so
+    // it hands mount/umount to systemd. That keeps the sandbox free of CAP_SYS_ADMIN and the mount calls.
     #[test]
-    fn the_sandbox_lets_the_agent_loop_mount_sized_volumes() {
+    fn the_sandbox_does_not_grant_mount_privileges() {
         let unit = include_str!("../berth-agent.service");
         let caps = unit
             .lines()
             .find(|line| line.starts_with("CapabilityBoundingSet="))
             .expect("capabilities are bounded");
-        assert!(caps.contains("CAP_SYS_ADMIN"), "mount(2) and loop devices need CAP_SYS_ADMIN");
-
-        let denied = unit
-            .find("SystemCallFilter=~@privileged @resources")
-            .expect("privileged syscalls are denied");
-        let mount = unit
-            .find("\nSystemCallFilter=@mount")
-            .expect("the mount syscalls are allowed again");
-        assert!(mount > denied, "a later line is what overrides the deny list");
+        assert!(!caps.contains("CAP_SYS_ADMIN"), "mounting happens on the host through systemd-run");
+        assert!(!unit.contains("SystemCallFilter=@mount"));
+        assert!(!unit.contains("MountFlags="), "it cannot make a private namespace propagate back to the host");
     }
 
     // The agent edits /etc/fstab with a temp file + rename in /etc itself.
@@ -2735,13 +2730,6 @@ mod service_unit_tests {
         let unit = include_str!("../berth-agent.service");
         assert!(!unit.contains("ProtectSystem=full"), "full makes /etc read-only");
         assert!(unit.contains("\nProtectSystem=true"));
-    }
-
-    // Mounts made inside the unit's private namespace must reach the host, or Docker never sees them.
-    #[test]
-    fn mounts_made_by_the_agent_reach_the_host() {
-        let unit = include_str!("../berth-agent.service");
-        assert!(unit.contains("\nMountFlags=shared"));
     }
 }
 
