@@ -2708,6 +2708,41 @@ mod service_unit_tests {
             .expect("setpriority is allowed again");
         assert!(allowed > denied, "a later line is what overrides the deny list");
     }
+
+    // Sized volumes are loop-mounted ext4 images. Without these the agent's mount step dies
+    // inside the sandbox and the container never starts (the service shows as crashed).
+    #[test]
+    fn the_sandbox_lets_the_agent_loop_mount_sized_volumes() {
+        let unit = include_str!("../berth-agent.service");
+        let caps = unit
+            .lines()
+            .find(|line| line.starts_with("CapabilityBoundingSet="))
+            .expect("capabilities are bounded");
+        assert!(caps.contains("CAP_SYS_ADMIN"), "mount(2) and loop devices need CAP_SYS_ADMIN");
+
+        let denied = unit
+            .find("SystemCallFilter=~@privileged @resources")
+            .expect("privileged syscalls are denied");
+        let mount = unit
+            .find("\nSystemCallFilter=@mount")
+            .expect("the mount syscalls are allowed again");
+        assert!(mount > denied, "a later line is what overrides the deny list");
+    }
+
+    // The agent edits /etc/fstab with a temp file + rename in /etc itself.
+    #[test]
+    fn the_sandbox_leaves_etc_writable_for_fstab() {
+        let unit = include_str!("../berth-agent.service");
+        assert!(!unit.contains("ProtectSystem=full"), "full makes /etc read-only");
+        assert!(unit.contains("\nProtectSystem=true"));
+    }
+
+    // Mounts made inside the unit's private namespace must reach the host, or Docker never sees them.
+    #[test]
+    fn mounts_made_by_the_agent_reach_the_host() {
+        let unit = include_str!("../berth-agent.service");
+        assert!(unit.contains("\nMountFlags=shared"));
+    }
 }
 
 #[cfg(test)]

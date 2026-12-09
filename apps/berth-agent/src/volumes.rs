@@ -283,6 +283,22 @@ pub fn fstab_with(existing: &str, image: &str, mount_point: &str) -> Option<Stri
     Some(text)
 }
 
+/// Replaces `path` through a temp file next to it, keeping the file's existing mode.
+/// The agent's UMask=0077 would otherwise leave a rewritten /etc/fstab at 0600; a new file gets 0644.
+pub fn replace_file_keeping_mode(path: &str, contents: &str) -> std::io::Result<()> {
+    let temp = format!("{path}.berth.tmp");
+    std::fs::write(&temp, contents)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(path)
+            .map(|meta| meta.permissions().mode() & 0o7777)
+            .unwrap_or(0o644);
+        std::fs::set_permissions(&temp, std::fs::Permissions::from_mode(mode))?;
+    }
+    std::fs::rename(&temp, path)
+}
+
 pub fn missing_tools(path_var: &str) -> Vec<&'static str> {
     REQUIRED_TOOLS
         .iter()
@@ -456,9 +472,7 @@ impl VolumeManager {
         if !Path::new(&backup).exists() && Path::new(&path).exists() {
             std::fs::copy(&path, &backup)?;
         }
-        let temp = format!("{path}.berth.tmp");
-        std::fs::write(&temp, updated)?;
-        std::fs::rename(&temp, &path)?;
+        replace_file_keeping_mode(&path, &updated)?;
         Ok(())
     }
 
@@ -471,9 +485,7 @@ impl VolumeManager {
             .lines()
             .filter(|line| line.split_whitespace().next() != Some(image))
             .collect();
-        let temp = format!("{path}.berth.tmp");
-        std::fs::write(&temp, format!("{}\n", kept.join("\n")))?;
-        std::fs::rename(&temp, &path)?;
+        replace_file_keeping_mode(&path, &format!("{}\n", kept.join("\n")))?;
         Ok(())
     }
 
@@ -522,6 +534,38 @@ mod tests {
     }
 
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn replacing_a_file_keeps_its_mode() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("berth-fstab-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("fstab");
+        std::fs::write(&path, "old\n").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+        replace_file_keeping_mode(path.to_str().unwrap(), "new\n").unwrap();
+
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "new\n");
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o644, "the agent's UMask=0077 must not turn /etc/fstab into 0600");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_new_file_defaults_to_world_readable() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("berth-fstab-new-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("fstab");
+
+        replace_file_keeping_mode(path.to_str().unwrap(), "x\n").unwrap();
+
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o644);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     const ROOT: &str = "/var/lib/berth";
 
