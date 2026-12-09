@@ -11,6 +11,7 @@ COPY apps/berth-ui/package.json apps/berth-ui/
 COPY apps/berth-landing-page/package.json apps/berth-landing-page/
 COPY apps/berth-docs/package.json apps/berth-docs/
 COPY packages/cli/package.json packages/cli/
+COPY packages/mcp-core/package.json packages/mcp-core/
 RUN bun install --frozen-lockfile
 COPY packages/protocol packages/protocol
 COPY packages/config packages/config
