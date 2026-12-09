@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -24,6 +24,7 @@ const mfaSchema = z.object({
 type MfaForm = z.infer<typeof mfaSchema>;
 
 export function LoginPage() {
+  const location = useLocation();
   const { isAuthenticated } = useAuth();
   const setup = useSetupState(!isAuthenticated);
   const login = useLogin();
@@ -40,7 +41,9 @@ export function LoginPage() {
     formState: { errors: mfaErrors },
   } = useForm<MfaForm>({ resolver: zodResolver(mfaSchema) });
 
-  if (isAuthenticated) return <Navigate to="/" replace />;
+  // RequireAuth remembers where the visitor was headed (e.g. a /connect approval link).
+  const from = (location.state as { from?: { pathname: string; search?: string } } | null)?.from;
+  if (isAuthenticated) return <Navigate to={from ? `${from.pathname}${from.search ?? ''}` : '/'} replace />;
   if (setup.data?.needsSetup) return <Navigate to="/setup" replace />;
 
   const mfaRequired = login.data && 'mfaRequired' in login.data;

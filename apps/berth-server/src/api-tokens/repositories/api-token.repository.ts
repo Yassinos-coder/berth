@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ApiToken, User } from '@prisma/client';
+import { ApiToken, ApiTokenKind, ApiTokenScope, User } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 export type ApiTokenWithUser = ApiToken & { user: User };
@@ -10,7 +10,7 @@ export class ApiTokenRepository {
 
   listForUser(orgId: string, userId: string): Promise<ApiToken[]> {
     return this.prisma.apiToken.findMany({
-      where: { orgId, userId },
+      where: { orgId, userId, kind: { not: 'oauth' } },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -28,6 +28,10 @@ export class ApiTokenRepository {
     name: string;
     tokenHash: string;
     tokenPrefix: string;
+    scope: ApiTokenScope;
+    kind: ApiTokenKind;
+    clientName?: string | null;
+    oauthGrantId?: string | null;
     expiresAt: Date | null;
   }): Promise<ApiToken> {
     return this.prisma.apiToken.create({ data });
@@ -38,6 +42,10 @@ export class ApiTokenRepository {
       where: { id },
       data: { lastUsedAt: new Date() },
     });
+  }
+
+  async deleteForGrant(grantId: string): Promise<void> {
+    await this.prisma.apiToken.deleteMany({ where: { oauthGrantId: grantId } });
   }
 
   async delete(orgId: string, userId: string, id: string): Promise<boolean> {

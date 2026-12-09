@@ -23,6 +23,8 @@
   },
   "dependencies": {
     "@berth/config": "workspace:*",
+    "@berth/mcp-core": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@berth/protocol": "workspace:*",
     "@nestjs/common": "^12.5.1",
     "@nestjs/config": "^12.1.1",

@@ -17,6 +17,7 @@ WORKDIR /repo
 COPY package.json bun.lock bunfig.toml ./
 COPY packages/protocol/package.json packages/protocol/
 COPY packages/config/package.json packages/config/
+COPY packages/mcp-core/package.json packages/mcp-core/
 COPY apps/berth-server/package.json apps/berth-server/
 COPY apps/berth-ui/package.json apps/berth-ui/
 COPY apps/berth-landing-page/package.json apps/berth-landing-page/
@@ -27,9 +28,11 @@ FROM manifests AS build
 RUN bun install --frozen-lockfile
 COPY packages/protocol packages/protocol
 COPY packages/config packages/config
+COPY packages/mcp-core packages/mcp-core
 COPY apps/berth-server apps/berth-server
 RUN bun --filter @berth/protocol build \
  && bun --filter @berth/config build \
+ && bun --filter @berth/mcp-core build \
  && bun --filter @berth/server prisma:generate \
  && bun --filter @berth/server build
 
@@ -54,6 +57,9 @@ COPY --from=build /repo/packages/protocol/dist packages/protocol/dist
 COPY --from=build /repo/packages/config/package.json packages/config/
 COPY --from=build /repo/packages/config/dist packages/config/dist
 COPY --from=prod-deps /repo/packages/config/node_modules packages/config/node_modules
+COPY --from=build /repo/packages/mcp-core/package.json packages/mcp-core/
+COPY --from=build /repo/packages/mcp-core/dist packages/mcp-core/dist
+COPY --from=prod-deps /repo/packages/mcp-core/node_modules packages/mcp-core/node_modules
 COPY --from=prod-deps /repo/apps/berth-server apps/berth-server
 COPY --from=build /repo/apps/berth-server/dist apps/berth-server/dist
 WORKDIR /repo/apps/berth-server

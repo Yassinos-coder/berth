@@ -1,6 +1,7 @@
 import { verify } from 'jsonwebtoken';
 import type { AnyRequest } from 'nestjs-shield';
 import type { JwtPayload, MfaChallengePayload } from '../interfaces';
+import { InternalCallUtil } from './internal-call.util';
 
 const SESSION_COOKIE = 'berth_session';
 const UNKNOWN_ADDRESS = '0.0.0.0';
@@ -17,12 +18,14 @@ const UNKNOWN_ADDRESS = '0.0.0.0';
  */
 export class ShieldClientKey {
   static resolve(req: AnyRequest, jwtSecret: string): string {
+    if (InternalCallUtil.isInternal(req, jwtSecret)) return 'internal:mcp';
     const userId = ShieldClientKey.signedInUserId(req, jwtSecret);
     if (userId) return `user:${userId}`;
     return req.ip || req.socket?.remoteAddress || UNKNOWN_ADDRESS;
   }
 
   static isSignedIn(req: AnyRequest, jwtSecret: string): boolean {
+    if (InternalCallUtil.isInternal(req, jwtSecret)) return true;
     return ShieldClientKey.signedInUserId(req, jwtSecret) !== null;
   }
 

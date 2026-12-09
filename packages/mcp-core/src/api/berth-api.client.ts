@@ -6,10 +6,12 @@ import type {
   DeploymentSummary,
   EnvEntry,
   LogLine,
+  ProxyHostSummary,
+  ServerSummary,
   ServiceAction,
   ServiceSummary,
-} from '@/interfaces';
-import { ServiceResolverUtil } from '@/utils/service-resolver.util';
+} from '../interfaces.js';
+import { ServiceResolverUtil } from '../utils/service-resolver.util.js';
 
 const REQUEST_TIMEOUT_MS = 30_000;
 
@@ -18,6 +20,22 @@ export class BerthApiClient {
 
   listServices(): Promise<ServiceSummary[]> {
     return this.request<ServiceSummary[]>('GET', '/services');
+  }
+
+  getService(id: string): Promise<ServiceSummary> {
+    return this.request<ServiceSummary>('GET', `/services/${encodeURIComponent(id)}`);
+  }
+
+  metrics(id: string): Promise<unknown> {
+    return this.request('GET', `/services/${encodeURIComponent(id)}/metrics`);
+  }
+
+  listServers(): Promise<ServerSummary[]> {
+    return this.request<ServerSummary[]>('GET', '/servers');
+  }
+
+  listProxyHosts(): Promise<ProxyHostSummary[]> {
+    return this.request<ProxyHostSummary[]>('GET', '/proxy-hosts');
   }
 
   async findService(reference: string): Promise<ServiceSummary> {
@@ -70,11 +88,12 @@ export class BerthApiClient {
   }
 
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const response = await fetch(`${this.config.url}/api${path}`, {
+    const response = await fetch(`${this.config.apiBase ?? `${this.config.url}/api`}${path}`, {
       method,
       headers: {
         Authorization: `Bearer ${this.config.token}`,
-        'X-Berth-Client': 'cli',
+        'X-Berth-Client': this.config.client ?? 'cli',
+        ...this.config.headers,
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),

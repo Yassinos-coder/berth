@@ -1,7 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { ApiTokenKind, ApiTokenScope } from '@prisma/client';
 import { ApiTokenRepository } from '../repositories/api-token.repository';
 import { ApiTokenMapper } from '../mappers/api-token.mapper';
 import { ApiTokenGenerator } from '../utils/api-token.util';
+import { TokenScopeUtil } from '../utils/token-scope.util';
 import { CreateApiTokenDto } from '../dto/create-api-token.dto';
 import type { AuthenticatedUser } from '../../common/interfaces';
 import type {
@@ -25,21 +27,57 @@ export class ApiTokensService {
     user: AuthenticatedUser,
     dto: CreateApiTokenDto,
   ): Promise<CreatedApiTokenDto> {
-    const generated = ApiTokenGenerator.generate();
-    const expiresAt = dto.expiresInDays
-      ? new Date(Date.now() + dto.expiresInDays * MS_PER_DAY)
-      : null;
-
-    const token = await this.repository.create({
+    // Default stays full so existing clients and docs keep working; the UI offers narrower presets.
+    return this.issue({
       orgId: user.orgId,
       userId: user.id,
       name: dto.name,
+      scope: dto.scope ?? 'full',
+      kind: 'personal',
+      expiresInDays: dto.expiresInDays,
+    });
+  }
+
+  /** Mints a token; the plain value is returned once and only its hash is stored. */
+  async issue(params: {
+    orgId: string;
+    userId: string;
+    name: string;
+    scope: ApiTokenScope;
+    kind: ApiTokenKind;
+    clientName?: string;
+    oauthGrantId?: string;
+    expiresInDays?: number | null;
+    expiresAt?: Date | null;
+  }): Promise<CreatedApiTokenDto> {
+    const generated = ApiTokenGenerator.generate();
+    const expiresAt =
+      params.expiresAt ??
+      (params.expiresInDays ? new Date(Date.now() + params.expiresInDays * MS_PER_DAY) : null);
+
+    const token = await this.repository.create({
+      orgId: params.orgId,
+      userId: params.userId,
+      name: params.name,
       tokenHash: generated.tokenHash,
       tokenPrefix: generated.tokenPrefix,
+      scope: params.scope,
+      kind: params.kind,
+      clientName: params.clientName ?? null,
+      oauthGrantId: params.oauthGrantId ?? null,
       expiresAt,
     });
 
     return { ...ApiTokenMapper.toDto(token), token: generated.token };
+  }
+
+  deleteForGrant(grantId: string): Promise<void> {
+    return this.repository.deleteForGrant(grantId);
+  }
+
+  async findGrantIdByTokenHash(hash: string): Promise<string | null> {
+    const record = await this.repository.findByHash(hash);
+    return record?.oauthGrantId ?? null;
   }
 
   async remove(user: AuthenticatedUser, id: string): Promise<void> {
@@ -60,7 +98,8 @@ export class ApiTokensService {
       id: record.id,
       orgId: record.orgId,
       userId: record.userId,
-      role: record.user.role,
+      role: TokenScopeUtil.capRole(record.user.role, record.scope),
+      scope: record.scope,
       expiresAt: record.expiresAt,
     };
   }

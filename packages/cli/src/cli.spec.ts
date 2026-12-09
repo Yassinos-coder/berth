@@ -1,9 +1,8 @@
+import { DeviceLogin } from '@/connect/device-login';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BerthApiClient } from '@/api/berth-api.client';
-import type { ServiceSummary } from '@/interfaces';
+import { BerthApiClient, FormatUtil, ServiceResolverUtil } from '@berth/mcp-core';
+import type { ServiceSummary } from '@berth/mcp-core';
 import { ShellSession } from '@/shell/shell-session';
-import { FormatUtil } from '@/utils/format.util';
-import { ServiceResolverUtil } from '@/utils/service-resolver.util';
 
 const service = (id: string, name: string): ServiceSummary => ({
   id,
@@ -153,5 +152,26 @@ describe('ShellSession', () => {
 
   it('formats resize frames', () => {
     expect(JSON.parse(ShellSession.encodeResize(120, 40))).toEqual({ type: 'resize', cols: 120, rows: 40 });
+  });
+});
+
+describe('DeviceLogin', () => {
+  const start = { deviceSecret: 's', userCode: 'ABCD-EFGH', verifyPath: '/connect?code=ABCD-EFGH', expiresIn: 600, interval: 1 };
+
+  it('polls until the panel approves and returns the token', async () => {
+    const replies = [{ status: 'pending' }, { status: 'approved', token: 'brth_x', scope: 'deploy' }];
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(replies.shift()))));
+    const login = new DeviceLogin('https://panel.test', async () => undefined);
+    await expect(login.wait(start)).resolves.toEqual({ token: 'brth_x', scope: 'deploy' });
+  });
+
+  it('reports a denial', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ status: 'denied' }))));
+    const login = new DeviceLogin('https://panel.test', async () => undefined);
+    await expect(login.wait(start)).rejects.toThrow('denied');
+  });
+
+  it('builds the approval link from the panel url', () => {
+    expect(new DeviceLogin('https://panel.test').verifyUrl(start)).toBe('https://panel.test/connect?code=ABCD-EFGH');
   });
 });

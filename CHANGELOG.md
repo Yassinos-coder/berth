@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.25.0] - 2026-12-09
+
+### Added
+
+- Connect with a link. `berth login --url <panel>` now opens your browser to a page in the panel where you review what the CLI is asking for, pick an access level and expiry, and approve. No more copying a token by hand (`--token` still works for CI).
+- Remote MCP. Claude, Cursor, VS Code and other assistants can connect to `https://<your-panel>/api/mcp` and sign in through the panel. A connected app can be revoked under **Settings → Security → Connected apps**. It needs a verified HTTPS domain for the panel.
+- Access levels for API tokens: read-only, deploy, or full access. A token never exceeds its owner's role. Tokens can no longer create tokens or manage sessions, two-factor settings or the team.
+- New MCP tools: `get_service`, `get_metrics`, `list_servers`, `list_proxy_hosts`. Read-only connections are not shown the tools that change things.
+- A guide: [API, tokens and MCP](https://yassinos-coder.github.io/berth/guides/api-mcp).
+
+### Changed
+
+- The CLI and MCP code moved into a shared package so the panel and the CLI run the same tools.
+- The OpenAPI description at `/api/openapi.json` lists the new endpoints and reports the real Berth version.
+
+### Fixed
+
+- Databases and services with a sized volume (for example a 5 GB Postgres) no longer sit at "Crashed" without ever starting. The agent's systemd sandbox blocked the loop mount that sized volumes use, and made `/etc` read-only so the volume could not be added to `/etc/fstab`. The unit now allows the mount calls, `CAP_SYS_ADMIN` and writes to `/etc`, and mounts reach the host so Docker can use them. The installer applies the new unit on the next `berth-update`.
+- Rewriting `/etc/fstab` no longer turns it into a `0600` file; it keeps its mode (new files get `0644`).
+- The CLI guide said tokens start with `berth_`; they start with `brth_`.
+
 ## [0.24.0] - 2026-12-08
 
 ### Added

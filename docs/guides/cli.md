@@ -4,11 +4,13 @@ The `berth` command-line tool manages a panel from your terminal and exposes it 
 
 ## Set up
 
-Create a token under **Settings → API tokens**, then:
+Connect with a browser approval:
 
 ```bash
-berth login --url https://panel.example.com --token berth_...
+berth login --url https://panel.example.com
 ```
+
+Or create a token under **Settings → Security → API tokens** and pass it with `--token brth_...`. See [API, tokens and MCP](/guides/api-mcp).
 
 The login is stored in `~/.config/berth/config.json` with owner-only permissions. `BERTH_URL` and `BERTH_TOKEN` override it.
 

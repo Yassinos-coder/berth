@@ -352,10 +352,16 @@ export interface TotpStatus {
   enabled: boolean;
 }
 
+export type ApiTokenScope = 'read' | 'deploy' | 'full';
+export type ApiTokenKind = 'personal' | 'connect' | 'oauth';
+
 export interface ApiToken {
   id: string;
   name: string;
   tokenPrefix: string;
+  scope: ApiTokenScope;
+  kind: ApiTokenKind;
+  clientName: string | null;
   lastUsedAt: string | null;
   expiresAt: string | null;
   createdAt: string;

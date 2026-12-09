@@ -22,6 +22,7 @@ import { AcceptInviteDto } from '../dto/accept-invite.dto';
 import { ForgotPasswordDto } from '../dto/forgot-password.dto';
 import { ResetPasswordDto } from '../dto/reset-password.dto';
 import { Public } from '../../common/decorators/public.decorator';
+import { SessionOnly } from '../../common/decorators/session-only.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../../common/interfaces';
 import type {
@@ -227,6 +228,7 @@ export class AuthController {
     return { user: session.user };
   }
 
+  @SessionOnly()
   @Get('sessions')
   listSessions(
     @CurrentUser() user: AuthenticatedUser,
@@ -238,6 +240,7 @@ export class AuthController {
     return this.authService.listSessions(user.id, currentId);
   }
 
+  @SessionOnly()
   @Delete('sessions/:id')
   @HttpCode(204)
   revokeSession(
@@ -247,6 +250,7 @@ export class AuthController {
     return this.authService.revokeSession(user.id, id);
   }
 
+  @SessionOnly()
   @Post('sessions/revoke-others')
   @HttpCode(200)
   async revokeOtherSessions(
@@ -266,17 +270,20 @@ export class AuthController {
     return { revoked };
   }
 
+  @SessionOnly()
   @Get('2fa/status')
   totpStatus(@CurrentUser() user: AuthenticatedUser): Promise<TotpStatusDto> {
     return this.authService.totpStatus(user.id);
   }
 
+  @SessionOnly()
   @Post('2fa/setup')
   @HttpCode(200)
   setupTotp(@CurrentUser() user: AuthenticatedUser): Promise<TotpSetupDto> {
     return this.authService.setupTotp(user.id);
   }
 
+  @SessionOnly()
   @Post('2fa/confirm')
   @HttpCode(200)
   confirmTotp(
@@ -286,6 +293,7 @@ export class AuthController {
     return this.authService.confirmTotp(user.id, dto.code);
   }
 
+  @SessionOnly()
   @Post('2fa/disable')
   @HttpCode(200)
   async disableTotp(
@@ -296,6 +304,7 @@ export class AuthController {
     return { ok: true };
   }
 
+  @SessionOnly()
   @Post('2fa/recovery-codes/regenerate')
   @HttpCode(200)
   regenerateRecoveryCodes(

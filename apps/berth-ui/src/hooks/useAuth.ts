@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   authService,
   type Credentials,
@@ -43,8 +43,15 @@ export function useSetupState(enabled = true) {
   });
 }
 
+/** Where RequireAuth sent the visitor from (e.g. a /connect approval link), so sign-in returns there. */
+function useReturnPath(): string {
+  const from = (useLocation().state as { from?: { pathname: string; search?: string } } | null)?.from;
+  return from ? `${from.pathname}${from.search ?? ''}` : '/';
+}
+
 export function useLogin() {
   const navigate = useNavigate();
+  const returnPath = useReturnPath();
   const qc = useQueryClient();
   const setUser = useAuthStore((s) => s.setUser);
   return useMutation({
@@ -54,7 +61,7 @@ export function useLogin() {
       setUser(result.user);
       qc.setQueryData(['auth', 'me'], result.user);
       notify.success(`Welcome back, ${result.user.name}`);
-      navigate('/');
+      navigate(returnPath);
     },
     onError: (error) =>
       notify.error('Login failed', { description: error.message }),
@@ -63,6 +70,7 @@ export function useLogin() {
 
 export function useVerifyMfa() {
   const navigate = useNavigate();
+  const returnPath = useReturnPath();
   const qc = useQueryClient();
   const setUser = useAuthStore((s) => s.setUser);
   return useMutation({
@@ -71,7 +79,7 @@ export function useVerifyMfa() {
       setUser(user);
       qc.setQueryData(['auth', 'me'], user);
       notify.success(`Welcome back, ${user.name}`);
-      navigate('/');
+      navigate(returnPath);
     },
     onError: (error) =>
       notify.error('Verification failed', { description: error.message }),

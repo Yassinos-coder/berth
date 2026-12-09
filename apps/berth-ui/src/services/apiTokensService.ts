@@ -1,9 +1,10 @@
 import { BaseApiClient } from '@/services/baseApiClient';
-import type { ApiToken, CreatedApiToken } from '@/interfaces';
+import type { ApiToken, ApiTokenScope, CreatedApiToken } from '@/interfaces';
 
 export interface CreateApiTokenPayload {
   name: string;
   expiresInDays?: number;
+  scope?: ApiTokenScope;
 }
 
 class ApiTokensService extends BaseApiClient {

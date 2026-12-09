@@ -1,6 +1,27 @@
 export interface BerthConfig {
   url: string;
   token: string;
+  /** Sent as X-Berth-Client; the panel only checks that it is present. */
+  client?: string;
+  /** Alternate base for API calls, e.g. loopback when the panel calls itself. */
+  apiBase?: string;
+  /** Extra headers on every API call (the panel marks its own loopback calls this way). */
+  headers?: Record<string, string>;
+}
+
+export type McpScope = 'read' | 'deploy' | 'full';
+
+export interface ServerSummary {
+  id: string;
+  name: string;
+  status?: string;
+  [key: string]: unknown;
+}
+
+export interface ProxyHostSummary {
+  id: string;
+  domain: string;
+  [key: string]: unknown;
 }
 
 export interface ServiceSummary {

@@ -2,6 +2,7 @@ import {
   CanActivate,
   ExecutionContext,
   Injectable,
+  ForbiddenException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -9,6 +10,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { Request } from 'express';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { SESSION_ONLY_KEY } from '../decorators/session-only.decorator';
 import { ApiTokensService } from '../../api-tokens/services/api-tokens.service';
 import { ApiTokenGenerator } from '../../api-tokens/utils/api-token.util';
 import { SessionRepository } from '../../auth/repositories/session.repository';
@@ -44,6 +46,13 @@ export class JwtAuthGuard implements CanActivate {
     if (ApiTokenGenerator.isApiToken(token)) {
       const apiToken = await this.apiTokensService.resolveForAuth(token);
       if (!apiToken) throw new UnauthorizedException('Invalid or expired API token');
+      const sessionOnly = this.reflector.getAllAndOverride<boolean>(SESSION_ONLY_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+      if (sessionOnly) {
+        throw new ForbiddenException('This action requires a signed-in session, not an API token');
+      }
       request.user = {
         id: apiToken.userId,
         orgId: apiToken.orgId,

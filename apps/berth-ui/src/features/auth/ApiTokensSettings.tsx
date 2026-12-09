@@ -35,7 +35,9 @@ import {
   useRevokeApiToken,
 } from '@/hooks/useApiTokens';
 import { Format } from '@/lib/format';
-import type { CreatedApiToken } from '@/interfaces';
+import { Badge } from '@/components/ui/badge';
+import { SCOPE_OPTIONS } from '@/features/auth/tokenScopes';
+import type { ApiTokenScope, CreatedApiToken } from '@/interfaces';
 
 const EXPIRY_OPTIONS = [
   { value: '30', label: '30 days' },
@@ -48,6 +50,7 @@ function CreateTokenDialog({ onCreated }: { onCreated: (token: CreatedApiToken) 
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [expiry, setExpiry] = useState('90');
+  const [scope, setScope] = useState<ApiTokenScope>('deploy');
   const create = useCreateApiToken();
 
   const submit = () => {
@@ -56,6 +59,7 @@ function CreateTokenDialog({ onCreated }: { onCreated: (token: CreatedApiToken) 
       {
         name: name.trim(),
         expiresInDays: expiry === 'never' ? undefined : Number(expiry),
+        scope,
       },
       {
         onSuccess: (token) => {
@@ -63,6 +67,7 @@ function CreateTokenDialog({ onCreated }: { onCreated: (token: CreatedApiToken) 
           setOpen(false);
           setName('');
           setExpiry('90');
+          setScope('deploy');
         },
       },
     );
@@ -80,8 +85,8 @@ function CreateTokenDialog({ onCreated }: { onCreated: (token: CreatedApiToken) 
           <DialogTitle>Create API token</DialogTitle>
           <DialogDescription>
             Use this token to authenticate CLI or CI requests to the Berth
-            API. It carries your account&rsquo;s current role and
-            permissions.
+            API. It never exceeds your account&rsquo;s current role,
+            and the access level below can narrow it further.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -94,6 +99,24 @@ function CreateTokenDialog({ onCreated }: { onCreated: (token: CreatedApiToken) 
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && submit()}
             />
+          </div>
+          <div className="space-y-2">
+            <Label>Access</Label>
+            <Select value={scope} onValueChange={(v) => setScope(v as ApiTokenScope)}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SCOPE_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-muted-foreground text-xs">
+              {SCOPE_OPTIONS.find((option) => option.value === scope)?.hint}
+            </p>
           </div>
           <div className="space-y-2">
             <Label>Expiration</Label>
@@ -172,7 +195,7 @@ export function ApiTokensSettings() {
         <p className="text-muted-foreground text-sm">
           Personal access tokens authenticate CLI, CI, and script requests to
           the Berth API on your behalf. Each token acts with your current
-          account role.
+          account role or less, depending on its access level.
         </p>
         {tokens.data && tokens.data.length > 0 ? (
           <Table>
@@ -180,6 +203,7 @@ export function ApiTokensSettings() {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Token</TableHead>
+                <TableHead>Access</TableHead>
                 <TableHead>Last used</TableHead>
                 <TableHead>Expires</TableHead>
                 <TableHead />
@@ -188,11 +212,23 @@ export function ApiTokensSettings() {
             <TableBody>
               {tokens.data.map((t) => (
                 <TableRow key={t.id}>
-                  <TableCell className="font-medium">{t.name}</TableCell>
+                  <TableCell className="font-medium">
+                    {t.name}
+                    {t.clientName ? (
+                      <span className="text-muted-foreground ml-2 text-xs font-normal">
+                        {t.clientName}
+                      </span>
+                    ) : null}
+                  </TableCell>
                   <TableCell>
                     <code className="text-muted-foreground text-xs">
                       {t.tokenPrefix}…
                     </code>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={t.scope === 'full' ? 'destructive' : 'secondary'}>
+                      {SCOPE_OPTIONS.find((option) => option.value === t.scope)?.label}
+                    </Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground text-sm">
                     {t.lastUsedAt ? Format.relativeTime(t.lastUsedAt) : 'Never'}

@@ -34,7 +34,9 @@
       "version": "0.21.1",
       "dependencies": {
         "@berth/config": "workspace:*",
+        "@berth/mcp-core": "workspace:*",
         "@berth/protocol": "workspace:*",
+        "@modelcontextprotocol/sdk": "^1.32.2",
         "@nestjs/common": "^12.5.1",
         "@nestjs/config": "^12.1.1",
         "@nestjs/core": "^12.5.1",
@@ -140,6 +142,7 @@
       },
       "devDependencies": {
         "@berth/config": "workspace:*",
+        "@berth/mcp-core": "workspace:*",
         "@types/node": "^22.13.1",
         "tsup": "^9.0.0",
         "typescript": "^7.0.2",
@@ -150,6 +153,20 @@
       "name": "@berth/config",
       "version": "0.23.0",
       "dependencies": {
+        "zod": "^4.6.7",
+      },
+      "devDependencies": {
+        "@types/node": "^22.13.1",
+        "typescript": "^7.0.2",
+        "vitest": "^5.1.0",
+      },
+    },
+    "packages/mcp-core": {
+      "name": "@berth/mcp-core",
+      "version": "0.25.0",
+      "dependencies": {
+        "@berth/config": "workspace:*",
+        "@modelcontextprotocol/sdk": "^1.32.2",
         "zod": "^4.6.7",
       },
       "devDependencies": {
@@ -239,6 +256,8 @@
     "@berth/docs": ["@berth/docs@workspace:apps/berth-docs"],
 
     "@berth/landing": ["@berth/landing@workspace:apps/berth-landing-page"],
+
+    "@berth/mcp-core": ["@berth/mcp-core@workspace:packages/mcp-core"],
 
     "@berth/protocol": ["@berth/protocol@workspace:packages/protocol"],
 

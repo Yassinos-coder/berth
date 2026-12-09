@@ -1,4 +1,4 @@
-import type { ServiceSummary } from '@/interfaces';
+import type { ServiceSummary } from '../interfaces.js';
 
 export class ServiceResolverUtil {
   static resolve(services: ServiceSummary[], reference: string): ServiceSummary {

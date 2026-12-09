@@ -24,6 +24,9 @@ import { useThemeStore } from '@/store/themeStore';
 import { useAuth } from '@/hooks/useAuth';
 import { TwoFactorSettings } from '@/features/auth/TwoFactorSettings';
 import { ApiTokensSettings } from '@/features/auth/ApiTokensSettings';
+import { ConnectedAppsSettings } from '@/features/auth/components/ConnectedAppsSettings';
+import { McpConnectCard } from '@/features/auth/components/McpConnectCard';
+import { useOAuthGrants, useRevokeOAuthGrant } from '@/hooks/useConnect';
 import { SessionsSettings } from '@/features/auth/SessionsSettings';
 import { RegistryCredentialsSettings } from '@/features/auth/RegistryCredentialsSettings';
 import { BackupTargetsSettings } from '@/features/backups/BackupTargetsSettings';
@@ -57,6 +60,8 @@ export function SettingsPage() {
   const updateResourceSettings = useUpdateResourceSettings();
   const panelDomain = usePanelDomain();
   const panelHttp = usePanelHttpSettings();
+  const oauthGrants = useOAuthGrants();
+  const revokeGrant = useRevokeOAuthGrant();
   const updatePanelHttp = useUpdatePanelHttpSettings();
   const updatePanelDomain = useUpdatePanelDomain();
   const [domain, setDomain] = useState('');
@@ -403,6 +408,12 @@ export function SettingsPage() {
         <TabsContent value="security" className="mt-4 space-y-4">
           <TwoFactorSettings />
           <SessionsSettings />
+          <McpConnectCard domain={panelHttp.data?.domain ?? ''} />
+          <ConnectedAppsSettings
+            grants={oauthGrants.data ?? []}
+            revoking={revokeGrant.isPending}
+            onRevoke={(id) => revokeGrant.mutate(id)}
+          />
           <ApiTokensSettings />
           <RegistryCredentialsSettings />
         </TabsContent>

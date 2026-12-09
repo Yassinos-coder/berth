@@ -210,6 +210,7 @@ model User {
 
   org                 Organization         @relation(fields: [orgId], references: [id], onDelete: Cascade)
   apiTokens           ApiToken[]
+  oauthGrants         OAuthGrant[]
   sessions            Session[]
   inviteToken         InviteToken?
   passwordResetTokens PasswordResetToken[]
@@ -255,22 +256,101 @@ model Session {
   @@index([userId])
 }
 
+enum ApiTokenScope {
+  read
+  deploy
+  full
+}
+
+enum ApiTokenKind {
+  personal
+  connect
+  oauth
+}
+
+enum ConnectStatus {
+  pending
+  approved
+  denied
+  consumed
+}
+
+/// A browser-approved login (device flow). The token is minted only when the client polls after approval,
+/// so no usable credential is ever stored.
+model ConnectRequest {
+  id               String          @id @default(cuid())
+  userCodeHash     String          @unique
+  deviceSecretHash String          @unique
+  clientName       String
+  requestedScope   ApiTokenScope
+  status           ConnectStatus   @default(pending)
+  orgId            String?
+  userId           String?
+  grantedScope     ApiTokenScope?
+  grantedDays      Int?
+  expiresAt        DateTime
+  createdAt        DateTime        @default(now())
+
+  @@index([expiresAt])
+}
+
+/// A dynamically registered OAuth client (RFC 7591), e.g. an AI assistant connecting to /mcp.
+model OAuthClient {
+  id           String       @id
+  name         String
+  redirectUris String[]
+  createdAt    DateTime     @default(now())
+  grants       OAuthGrant[]
+}
+
+/// One user's authorization of one client. Deleting it revokes every token it minted.
+model OAuthGrant {
+  id               String      @id @default(cuid())
+  clientId         String
+  orgId            String
+  userId           String
+  scope            ApiTokenScope
+  resource         String?
+  redirectUri      String
+  codeHash         String?     @unique
+  codeChallenge    String?
+  codeExpiresAt    DateTime?
+  refreshHash      String?     @unique
+  prevRefreshHash  String?     @unique
+  refreshExpiresAt DateTime?
+  lastUsedAt       DateTime?
+  createdAt        DateTime    @default(now())
+
+  client OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokens ApiToken[]
+
+  @@index([userId])
+  @@index([clientId])
+}
+
 model ApiToken {
-  id          String    @id @default(cuid())
+  id          String          @id @default(cuid())
   orgId       String
   userId      String
   name        String
-  tokenHash   String    @unique
+  tokenHash   String          @unique
   tokenPrefix String
+  scope       ApiTokenScope   @default(full)
+  kind        ApiTokenKind    @default(personal)
+  clientName  String?
+  oauthGrantId String?
   expiresAt   DateTime?
   lastUsedAt  DateTime?
-  createdAt   DateTime  @default(now())
+  createdAt   DateTime        @default(now())
 
   org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  oauthGrant OAuthGrant? @relation(fields: [oauthGrantId], references: [id], onDelete: Cascade)
 
   @@index([orgId])
   @@index([userId])
+  @@index([oauthGrantId])
 }
 
 model Server {

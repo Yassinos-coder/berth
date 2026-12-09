@@ -11,11 +11,13 @@ import {
 import { Role } from '@prisma/client';
 import { TeamService, InviteResult } from '../services/team.service';
 import { InviteMemberDto, UpdateRoleDto } from '../dto/invite-member.dto';
+import { SessionOnly } from '../../common/decorators/session-only.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthenticatedUser } from '../../common/interfaces';
 import type { MemberDto } from '../interfaces';
 
+@SessionOnly()
 @Controller('team')
 export class TeamController {
   constructor(private readonly teamService: TeamService) {}

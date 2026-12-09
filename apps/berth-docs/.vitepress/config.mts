@@ -49,6 +49,7 @@ export default defineConfig({
           { text: 'Browser notifications', link: '/guides/browser-notifications' },
           { text: 'Teams and access', link: '/guides/teams-access' },
           { text: 'CLI and MCP', link: '/guides/cli' },
+          { text: 'API, tokens and MCP', link: '/guides/api-mcp' },
           { text: 'Scaling', link: '/scaling' },
         ],
       },

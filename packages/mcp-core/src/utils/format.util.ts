@@ -1,4 +1,4 @@
-import type { EnvEntry } from '@/interfaces';
+import type { EnvEntry } from '../interfaces.js';
 
 const ANSI_SGR = /(?:\u001b|�)\[[0-9;]*m/g;
 

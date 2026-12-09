@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@berth/config": "workspace:*",
+    "@berth/mcp-core": "workspace:*",
     "@types/node": "^22.13.1",
     "tsup": "^9.0.0",
     "typescript": "^7.0.2",

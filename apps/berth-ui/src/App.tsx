@@ -20,6 +20,8 @@ import { SettingsPage } from '@/pages/SettingsPage';
 import { AdvisorPage } from '@/pages/AdvisorPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { PublicStatusPage } from '@/pages/PublicStatusPage';
+import { ConnectPage } from '@/pages/ConnectPage';
+import { OAuthAuthorizePage } from '@/pages/OAuthAuthorizePage';
 
 export function App() {
   return (
@@ -31,6 +33,22 @@ export function App() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/status/:slug" element={<PublicStatusPage />} />
+      <Route
+        path="/oauth/authorize"
+        element={
+          <RequireAuth>
+            <OAuthAuthorizePage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/connect"
+        element={
+          <RequireAuth>
+            <ConnectPage />
+          </RequireAuth>
+        }
+      />
 
       <Route
         element={

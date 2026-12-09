@@ -1,5 +1,5 @@
 import { BerthConfigParser, CONFIG_FILE_NAME, CONFIG_SCHEMA_URL } from '@berth/config';
-import type { ServiceConfigStatus } from '@/interfaces';
+import type { ServiceConfigStatus } from '../interfaces.js';
 
 export interface ConfigValidationReport {
   ok: boolean;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BerthConfigParser } from '@berth/config';
-import { ConfigFileUtil } from '@/utils/config-file.util';
+import { ConfigFileUtil } from './config-file.util.js';
 
 describe('ConfigFileUtil.validate', () => {
   it('accepts a valid file and says how many services it declares', () => {

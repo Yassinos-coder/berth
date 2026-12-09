@@ -1,13 +1,14 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { hostname } from 'node:os';
 import { Command } from 'commander';
 import { CONFIG_FILE_NAME } from '@berth/config';
-import { BerthApiClient } from '@/api/berth-api.client';
+import { BerthApiClient, ConfigFileUtil, FormatUtil } from '@berth/mcp-core';
+import type { LogLine, ServiceAction } from '@berth/mcp-core';
 import { ConfigStore } from '@/config/config-store';
-import type { LogLine, ServiceAction } from '@/interfaces';
-import { BerthMcpServer } from '@/mcp/berth-mcp.server';
+import { DeviceLogin } from '@/connect/device-login';
 import { ShellSession } from '@/shell/shell-session';
-import { ConfigFileUtil } from '@/utils/config-file.util';
-import { FormatUtil } from '@/utils/format.util';
+import { serveStdio } from '@/mcp/stdio';
+import pkg from '../package.json' with { type: 'json' };
 
 const FOLLOW_INTERVAL_MS = 2000;
 const DEFAULT_LOG_LINES = 100;
@@ -16,15 +17,31 @@ const SEEN_LIMIT = 5000;
 const client = () => new BerthApiClient(ConfigStore.load());
 
 const program = new Command();
-program.name('berth').description('Manage your Berth panel from the terminal').version('0.15.0');
+program.name('berth').description('Manage your Berth panel from the terminal').version(pkg.version);
 
 program
   .command('login')
-  .description('Save the panel URL and an API token')
+  .description('Connect to a panel: approve in the browser, or pass --token')
   .requiredOption('--url <url>', 'Panel URL, e.g. https://panel.example.com')
-  .requiredOption('--token <token>', 'Personal API token (berth_...)')
-  .action(async (options: { url: string; token: string }) => {
-    const config = { url: FormatUtil.normalizeUrl(options.url), token: options.token.trim() };
+  .option('--token <token>', 'Personal API token (brth_...) instead of the browser flow')
+  .option('--scope <scope>', 'Access to request: read, deploy or full', 'deploy')
+  .option('--no-open', 'Print the approval link instead of opening a browser')
+  .action(async (options: { url: string; token?: string; scope: string; open: boolean }) => {
+    const url = FormatUtil.normalizeUrl(options.url);
+    let token = options.token?.trim();
+
+    if (!token) {
+      if (!['read', 'deploy', 'full'].includes(options.scope)) throw new Error('--scope must be read, deploy or full');
+      const login = new DeviceLogin(url);
+      const start = await login.start(`berth CLI on ${hostname()}`, options.scope as 'read' | 'deploy' | 'full');
+      const link = login.verifyUrl(start);
+      console.log(`Approve this login in your browser:\n\n  ${link}\n\nCode: ${start.userCode}`);
+      if (options.open) DeviceLogin.openBrowser(link);
+      console.log('\nWaiting for approval...');
+      token = (await login.wait(start)).token;
+    }
+
+    const config = { url, token };
     const services = await new BerthApiClient(config).listServices();
     ConfigStore.save(config);
     console.log(`Logged in to ${config.url} (${services.length} services). Saved to ${ConfigStore.path()}`);
@@ -257,7 +274,7 @@ program
   .command('mcp')
   .description('Run an MCP server over stdio for AI assistants')
   .action(async () => {
-    await new BerthMcpServer(client()).serve();
+    await serveStdio(client());
   });
 
 program.parseAsync().catch((error: unknown) => {

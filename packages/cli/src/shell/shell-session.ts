@@ -1,4 +1,4 @@
-import type { BerthConfig } from '@/interfaces';
+import type { BerthConfig } from '@berth/mcp-core';
 
 interface ExecFrame {
   type: string;
