@@ -1744,10 +1744,32 @@ fn replica_index(service_id: &str, name: &str) -> Option<u32> {
         .ok()
 }
 
+/// Names the panel's own compose services answer to on the shared `berth`
+/// network. Docker DNS is case-insensitive and round-robins duplicate aliases,
+/// so a user service called "Postgres" would steal half of the panel's
+/// database connections.
+const PANEL_RESERVED_ALIASES: [&str; 8] = [
+    "postgres",
+    "redis",
+    "server",
+    "ui",
+    "berth-postgres",
+    "berth-redis",
+    "berth-server",
+    "berth-ui",
+];
+
 fn service_network_aliases(spec: &ServiceSpec) -> Vec<String> {
     let mut aliases = HashSet::from([spec.name.clone(), container_name(&spec.id)]);
     aliases.extend(spec.aliases.iter().cloned());
-    aliases.into_iter().collect()
+    aliases
+        .into_iter()
+        .filter(|alias| !is_panel_alias(alias))
+        .collect()
+}
+
+fn is_panel_alias(alias: &str) -> bool {
+    PANEL_RESERVED_ALIASES.contains(&alias.to_ascii_lowercase().as_str())
 }
 
 fn append_network_aliases(args: &mut Vec<String>, spec: &ServiceSpec) {
@@ -2415,6 +2437,23 @@ mod spec_hash_tests {
         }
         serde_json::from_value(base).expect("valid spec")
     }
+
+    // The panel's own Postgres answers to `postgres` on the shared network. A user service named
+    // "Postgres" must not claim that alias, or Docker DNS splits the panel's connections between both.
+    #[test]
+    fn services_never_claim_the_panels_network_names() {
+        for name in ["Postgres", "redis", "Server", "ui"] {
+            let aliases = service_network_aliases(&spec(json!({ "name": name })));
+            assert!(
+                !aliases.iter().any(|a| a.eq_ignore_ascii_case(name)),
+                "{name} must not be an alias: {aliases:?}"
+            );
+            assert!(aliases.contains(&"berth-svc1".to_string()));
+        }
+        let ordinary = service_network_aliases(&spec(json!({ "name": "api" })));
+        assert!(ordinary.contains(&"api".to_string()));
+    }
+
 
     #[test]
     fn identical_specs_hash_identically_across_deserializations() {
