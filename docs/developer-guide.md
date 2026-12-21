@@ -18,7 +18,6 @@ berth/
 ├── CHANGELOG.md
 ├── package.json
 ├── bun.lock
-└── .github/workflows/
 ```
 
 ## Local development
