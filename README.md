@@ -104,6 +104,10 @@ See [docs/roadmap-v1.md](docs/roadmap-v1.md), [docs/operations.md](docs/operatio
 
 **Alpha — the product core is live and evolving.** The team is treating the next milestone as a hard production-readiness pass: reliable operations, safer deployments, and clearer supportability are as important as feature breadth.
 
+## Author
+
+Built by [Yassine Castro](https://yassinecastro.com), Full Stack Engineer. Read the [case study](https://yassinecastro.com/projects/berth/).
+
 ## License
 
 Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You can read, run, modify and share Berth for any non-commercial purpose: personal and hobby projects, research, education, and non-profit or government use. Commercial use, including running it for a business, is not permitted without a separate license from the author.
