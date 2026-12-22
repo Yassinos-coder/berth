@@ -86,6 +86,12 @@ impl DockerReconciler {
         self.heal_orphaned_next_containers().await?;
         let _ = self.sweep_drained_containers().await;
 
+        // Routes first: builds below can run for many minutes, and a new proxy host
+        // or header rule must not wait behind them. Upstreams resolve lazily.
+        if let Err(error) = self.ensure_proxy(proxies, panel).await {
+            eprintln!("[berth-agent] early proxy reconcile failed: {error}");
+        }
+
         let mut current = self.list_managed_containers().await?;
         let mut current_by_service = HashMap::new();
 

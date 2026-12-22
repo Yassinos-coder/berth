@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The agent applies proxy routes at the start of a reconcile as well as the end, so a new domain or header rule no longer waits behind a long build queue.
 - The proxy removes the `Server`, `X-Powered-By` and `Via` response headers, so a visitor cannot tell which proxy or framework serves a domain.
 - Author and website link in the README.
 
