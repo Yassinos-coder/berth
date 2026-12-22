@@ -17,6 +17,7 @@ function build(options: { service?: object | null; deployment?: object | null; p
             : [options.deployment ?? { id: 'dep1', commitSha: null, createdAt: new Date(Date.now() - 12_000) }]),
       ),
       update: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
   };
   const notifications = { notify: vi.fn().mockResolvedValue(undefined) };
@@ -42,6 +43,20 @@ function build(options: { service?: object | null; deployment?: object | null; p
 }
 
 describe('AgentMessageHandler ReconcileResult', () => {
+  it('cancels older unfinished deployments once a newer one is settled', async () => {
+    const { handler, prisma } = build();
+    await handler.handle('srv', { type: 'ReconcileResult', applied: ['svc1'], failed: [] });
+    expect(prisma.deployment.updateMany).toHaveBeenCalledWith({
+      where: {
+        serviceId: 'svc1',
+        createdAt: { lt: expect.any(Date) },
+        status: { in: [DeploymentStatus.queued, DeploymentStatus.building, DeploymentStatus.deploying] },
+      },
+      data: { status: DeploymentStatus.canceled },
+    });
+  });
+
+
   it('settles an applied service as live', async () => {
     const { handler, prisma, notifications } = build();
     await handler.handle('srv', { type: 'ReconcileResult', applied: ['svc1'], failed: [] });

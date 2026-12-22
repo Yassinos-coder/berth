@@ -165,6 +165,7 @@ export class AgentMessageHandler {
           durationSeconds,
         },
       });
+      await this.cancelSuperseded(serviceId, deployment.createdAt);
       await this.notifications.notify(service.orgId, {
         type: reason ? 'deployment.failed' : 'deployment.succeeded',
         title: reason ? `Deploy failed for ${service.name}` : `Deployed ${service.name}`,
@@ -294,6 +295,7 @@ export class AgentMessageHandler {
           where: { id: deployment.id },
           data: { status: DeploymentStatus.live, durationSeconds },
         });
+        await this.cancelSuperseded(serviceId, deployment.createdAt);
         await this.notifications.notify(service.orgId, {
           type: 'deployment.succeeded',
           title: `Deployed ${service.name}`,
@@ -312,6 +314,21 @@ export class AgentMessageHandler {
         );
       }
     }
+  }
+
+  // A reconcile builds the newest commit only, so a deployment queued for an
+  // older commit is never built or settled once a later one has been. Left
+  // alone it stays queued or building forever and the service shows a deploy
+  // in progress that will never finish.
+  private async cancelSuperseded(serviceId: string, settledCreatedAt: Date): Promise<void> {
+    await this.prisma.deployment.updateMany({
+      where: {
+        serviceId,
+        createdAt: { lt: settledCreatedAt },
+        status: { in: [DeploymentStatus.queued, DeploymentStatus.building, DeploymentStatus.deploying] },
+      },
+      data: { status: DeploymentStatus.canceled },
+    });
   }
 
   // The newest pending deployment is not always the one a reconcile built: a
