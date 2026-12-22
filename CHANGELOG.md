@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.27.0] - 2026-12-22
 
 ### Added
 
@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The agent applies proxy routes at the start of a reconcile as well as the end, so a new domain or header rule no longer waits behind a long build queue.
 - The proxy removes the `Server`, `X-Powered-By` and `Via` response headers, so a visitor cannot tell which proxy or framework serves a domain.
 - Author and website link in the README.
+
+### Fixed
+
+- Deployments no longer stay queued or building forever. When a newer deployment of a service finishes, older unfinished ones are marked canceled, because a reconcile only ever builds the newest commit. A sweeper also cancels any deployment still unfinished after three hours, at boot and every ten minutes.
 
 ### Removed
 
