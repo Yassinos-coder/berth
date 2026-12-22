@@ -2040,8 +2040,16 @@ fn service_reverse_proxy(service_id: &str, port: u16) -> serde_json::Value {
             "dial_timeout": PROXY_DIAL_TIMEOUT,
             "response_header_timeout": PROXY_RESPONSE_HEADER_TIMEOUT,
         },
-        // A visitor should not learn which proxy or framework sits in front of a service.
-        "headers": { "response": { "delete": ["Server", "X-Powered-By", "Via"] } },
+    })
+}
+
+// A visitor should not learn which proxy or framework sits in front of a service.
+// "deferred" runs the removal when the response is written, after Caddy has added
+// its own Server and Via headers.
+fn strip_identifying_headers() -> serde_json::Value {
+    serde_json::json!({
+        "handler": "headers",
+        "response": { "deferred": true, "delete": ["Server", "X-Powered-By", "Via"] }
     })
 }
 
@@ -2096,7 +2104,7 @@ fn build_caddy_config(proxies: &[ProxyRoute], panel: Option<&PanelRoute>) -> ser
             }
             json!({
                 "match": [matcher],
-                "handle": [service_reverse_proxy(&route.service_id, route.target_port)]
+                "handle": [strip_identifying_headers(), service_reverse_proxy(&route.service_id, route.target_port)]
             })
         })
         .collect();
@@ -2105,7 +2113,7 @@ fn build_caddy_config(proxies: &[ProxyRoute], panel: Option<&PanelRoute>) -> ser
         // Both ports have explicit routes, so automatic HTTPS cannot insert this redirect.
         routes.push(json!({
             "match": [{ "host": [panel.domain], "protocol": "http" }],
-            "handle": [{
+            "handle": [strip_identifying_headers(), {
                 "handler": "static_response",
                 "status_code": 308,
                 "headers": { "Location": [format!("https://{}{{http.request.uri}}", panel.domain)] }
@@ -2114,7 +2122,7 @@ fn build_caddy_config(proxies: &[ProxyRoute], panel: Option<&PanelRoute>) -> ser
         }));
         routes.push(json!({
             "match": [{ "host": [panel.domain] }],
-            "handle": [{
+            "handle": [strip_identifying_headers(), {
                 "handler": "reverse_proxy",
                 "upstreams": [{ "dial": "berth-ui:80" }]
             }]
@@ -2306,13 +2314,18 @@ mod caddy_config_tests {
     }
 
     fn handler(config: &serde_json::Value, index: usize) -> serde_json::Value {
-        config["apps"]["http"]["servers"]["berth"]["routes"][index]["handle"][0].clone()
+        // The first handler only strips identifying headers; the one that does the work is last.
+        let handlers = &config["apps"]["http"]["servers"]["berth"]["routes"][index]["handle"];
+        handlers[handlers.as_array().unwrap().len() - 1].clone()
     }
 
     #[test]
     fn strips_headers_that_name_the_infrastructure() {
         let config = build_caddy_config(&[route("a.example.com", "/", "svc1")], None);
-        let deleted = handler(&config, 0)["headers"]["response"]["delete"].clone();
+        let strip = config["apps"]["http"]["servers"]["berth"]["routes"][0]["handle"][0].clone();
+        assert_eq!(strip["handler"], "headers");
+        assert_eq!(strip["response"]["deferred"], true);
+        let deleted = strip["response"]["delete"].clone();
         for name in ["Server", "X-Powered-By", "Via"] {
             assert!(deleted.as_array().unwrap().iter().any(|v| v == name), "{name} should be removed");
         }
