@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The proxy removes the `Server`, `X-Powered-By` and `Via` response headers, so a visitor cannot tell which proxy or framework serves a domain.
 - Author and website link in the README.
 
 ### Removed

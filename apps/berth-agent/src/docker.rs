@@ -2040,6 +2040,8 @@ fn service_reverse_proxy(service_id: &str, port: u16) -> serde_json::Value {
             "dial_timeout": PROXY_DIAL_TIMEOUT,
             "response_header_timeout": PROXY_RESPONSE_HEADER_TIMEOUT,
         },
+        // A visitor should not learn which proxy or framework sits in front of a service.
+        "headers": { "response": { "delete": ["Server", "X-Powered-By", "Via"] } },
     })
 }
 
@@ -2305,6 +2307,15 @@ mod caddy_config_tests {
 
     fn handler(config: &serde_json::Value, index: usize) -> serde_json::Value {
         config["apps"]["http"]["servers"]["berth"]["routes"][index]["handle"][0].clone()
+    }
+
+    #[test]
+    fn strips_headers_that_name_the_infrastructure() {
+        let config = build_caddy_config(&[route("a.example.com", "/", "svc1")], None);
+        let deleted = handler(&config, 0)["headers"]["response"]["delete"].clone();
+        for name in ["Server", "X-Powered-By", "Via"] {
+            assert!(deleted.as_array().unwrap().iter().any(|v| v == name), "{name} should be removed");
+        }
     }
 
     #[test]
