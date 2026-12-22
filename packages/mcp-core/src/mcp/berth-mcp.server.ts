@@ -234,6 +234,8 @@ export class BerthMcpServer {
         alertsMuted: z.boolean().optional(),
         deployStrategy: z.enum(['rolling', 'recreate']).optional(),
         autoRollback: z.boolean().optional(),
+        autoDeploy: z.boolean().optional().describe('Redeploy on every push to the branch. Turn off for databases and anything that should only change on request.'),
+        watchPaths: z.array(z.string()).optional().describe('Only redeploy on a push that changes a file under one of these paths, e.g. ["apps/server/", "packages/"]. Empty means any change.'),
         resources: resources.optional(),
         volumePath: z.string().optional(),
         diskGb: z.number().int().min(1).max(2048).optional(),

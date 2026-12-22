@@ -211,6 +211,8 @@ export class ServiceRepository {
       deployStrategy?: DeployStrategy;
       stopGracePeriodSeconds?: number;
       autoRollback?: boolean;
+      autoDeploy?: boolean;
+      watchPaths?: string[];
       cpuCores?: number;
       memoryMb?: number;
       cpuShares?: number;

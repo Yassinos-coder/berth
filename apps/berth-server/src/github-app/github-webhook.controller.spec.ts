@@ -8,7 +8,7 @@ const SHA = 'd'.repeat(40);
 function build(sync: { failed?: Map<string, string>; created?: string[]; serverIds?: string[] } = {}) {
   const prisma = {
     service: {
-      findMany: vi.fn().mockResolvedValue([{ id: 'svc-1', configStack: null }]),
+      findMany: vi.fn().mockResolvedValue([{ id: 'svc-1', configStack: null, autoDeploy: true, watchPaths: [] }]),
       update: vi.fn().mockResolvedValue({}),
     },
     deployment: { create: vi.fn().mockResolvedValue({}) },
@@ -36,8 +36,9 @@ function build(sync: { failed?: Map<string, string>; created?: string[]; serverI
   return { controller, prisma, agents, configSync };
 }
 
-function push() {
+function push(commits?: Array<{ modified: string[] }>) {
   const body = {
+    ...(commits ? { commits } : {}),
     ref: 'refs/heads/production',
     after: SHA,
     installation: { id: 7 },
@@ -78,7 +79,7 @@ describe('GithubWebhookController push', () => {
 
   it('fails the deploy with the reason when berth.json is rejected, and builds nothing', async () => {
     const { controller, prisma, agents } = build({ failed: new Map([['svc-1', 'berth.json is invalid: resources.memoryMb: Too small']]) });
-    prisma.service.findMany.mockResolvedValue([{ id: 'svc-1', configStack: { path: 'berth.json' } }]);
+    prisma.service.findMany.mockResolvedValue([{ id: 'svc-1', configStack: { path: 'berth.json' }, autoDeploy: true, watchPaths: [] }]);
     const { request, signature } = push();
 
     await controller.receive(request, signature, 'push');
@@ -98,5 +99,30 @@ describe('GithubWebhookController push', () => {
 
     expect(prisma.deployment.create).not.toHaveBeenCalled();
     expect(agents.reconcileServer).toHaveBeenCalledWith('srv-1');
+  });
+
+  it('skips a service whose auto-deploy is off', async () => {
+    const { controller, prisma, agents } = build();
+    prisma.service.findMany.mockResolvedValue([{ id: 'svc-1', configStack: null, autoDeploy: false, watchPaths: [] }]);
+    const { request, signature } = push();
+
+    await controller.receive(request, signature, 'push');
+
+    expect(prisma.deployment.create).not.toHaveBeenCalled();
+    expect(agents.reconcileForService).not.toHaveBeenCalled();
+  });
+
+  it('skips a service when the push changes none of its watched paths, and deploys one that does', async () => {
+    const { controller, prisma, agents } = build();
+    prisma.service.findMany.mockResolvedValue([
+      { id: 'db', configStack: null, autoDeploy: true, watchPaths: ['infra/postgres/'] },
+      { id: 'api', configStack: null, autoDeploy: true, watchPaths: ['apps/server/'] },
+    ]);
+    const { request, signature } = push([{ modified: ['apps/server/src/main.ts'] }]);
+
+    await controller.receive(request, signature, 'push');
+
+    expect(agents.reconcileForService).toHaveBeenCalledTimes(1);
+    expect(agents.reconcileForService).toHaveBeenCalledWith('api', true);
   });
 });

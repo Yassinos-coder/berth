@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Service" ADD COLUMN "autoDeploy" BOOLEAN NOT NULL DEFAULT true,
+ADD COLUMN "watchPaths" TEXT[] DEFAULT ARRAY[]::TEXT[];

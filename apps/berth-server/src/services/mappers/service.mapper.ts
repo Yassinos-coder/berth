@@ -36,6 +36,8 @@ export class ServiceMapper {
       deployStrategy: service.deployStrategy,
       stopGracePeriodSeconds: service.stopGracePeriodSeconds,
       autoRollback: service.autoRollback,
+      autoDeploy: service.autoDeploy,
+      watchPaths: service.watchPaths,
       diskLimited: service.volumeLimited,
       domain: service.domain ?? undefined,
       templateKind: service.templateKind ?? undefined,

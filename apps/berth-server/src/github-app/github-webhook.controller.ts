@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PreviewsService } from '../previews/services/previews.service';
 import { PullRequestEventValidator } from '../previews/validators/pull-request-event.validator';
 import { ConfigSyncService } from '../config-as-code/services/config-sync.service';
+import { WatchPathsValidator } from './validators/watch-paths.validator';
 
 @Public()
 @SkipCsrf()
@@ -42,10 +43,11 @@ export class GithubWebhookController {
     const actor = { id: `github:${body.sender?.login ?? 'push'}`, orgId: installation.orgId, role: Role.owner };
     const sync = await this.configSync.syncForPush(installation.orgId, body.repository.full_name, branch, body.after, actor);
     const created = new Set(sync.created);
+    const changedFiles = WatchPathsValidator.changedFiles(body);
     const services = (await this.prisma.service.findMany({
       where: { orgId: installation.orgId, sourceKind: 'git', repo: body.repository.full_name, branch },
       include: { configStack: { select: { path: true } } },
-    })).filter((service) => !created.has(service.id));
+    })).filter((service) => !created.has(service.id) && service.autoDeploy && WatchPathsValidator.shouldDeploy(service.watchPaths, changedFiles));
     await Promise.all(services.map(async (service) => {
       const deployment = { orgId: installation.orgId, serviceId: service.id, trigger: DeploymentTrigger.push, branch, commitSha: body.after, commitMessage: body.head_commit?.message, author: body.sender?.login, configPath: service.configStack?.path };
       const configError = sync.failed.get(service.id);

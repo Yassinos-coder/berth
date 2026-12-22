@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Per-service `autoDeploy` and `watchPaths`. A push only redeploys a service when auto-deploy is on and, if watch paths are set, a changed file matches one (a path prefix, an exact file or a trailing `**`). In a monorepo this stops a push from rebuilding and restarting databases. A force push, a new branch or a push with more than 19 commits still deploys, because the changed files cannot be known. Set both with `update_service` over MCP or the API.
+
 ### Changed
 
 - Author and website link in the README.

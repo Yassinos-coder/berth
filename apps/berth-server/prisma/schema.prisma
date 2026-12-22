@@ -458,6 +458,9 @@ model Service {
   environmentId        String?
   targetPlatform       String?
   releaseCommand       String?
+  // A push only redeploys the service when autoDeploy is on and, if watchPaths is set, a changed file matches one.
+  autoDeploy           Boolean    @default(true)
+  watchPaths           String[]   @default([])
   previewsEnabled      Boolean    @default(false)
   alertsMuted          Boolean    @default(false)
   previewOfId          String?

@@ -57,6 +57,8 @@ export interface ServiceDto {
   deployStrategy: DeployStrategy;
   stopGracePeriodSeconds: number;
   autoRollback: boolean;
+  autoDeploy: boolean;
+  watchPaths: string[];
   diskLimited: boolean;
   volumeUsage?: { usedMb: number; totalMb: number; at: string };
   previewOfId?: string;

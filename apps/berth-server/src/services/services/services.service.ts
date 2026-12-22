@@ -290,6 +290,8 @@ export class ServicesService {
       deployStrategy: dto.deployStrategy,
       stopGracePeriodSeconds: dto.stopGracePeriodSeconds,
       autoRollback: dto.autoRollback,
+      autoDeploy: dto.autoDeploy,
+      watchPaths: dto.watchPaths?.map((path) => path.trim()).filter(Boolean),
       replicas: dto.replicas,
       replicaPolicy: dto.replicaPolicy
         ? ReplicaPolicyValidator.toJson(
