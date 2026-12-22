@@ -296,6 +296,7 @@ export class BerthMcpServer {
         targetPort: z.number().int().min(1).max(65535),
         ssl: z.boolean().optional(),
         forceHttps: z.boolean().optional(),
+        requestHeaders: z.record(z.string(), z.string()).optional().describe('Headers added to every forwarded request, e.g. an origin secret'),
       },
       WRITES,
       async ({ service, ...host }) => this.api.createProxyHost({ ...host, serviceId: (await this.api.findService(service)).id }),
@@ -314,6 +315,7 @@ export class BerthMcpServer {
         targetPort: z.number().int().min(1).max(65535).optional(),
         ssl: z.boolean().optional(),
         forceHttps: z.boolean().optional(),
+        requestHeaders: z.record(z.string(), z.string()).optional().describe('Replaces all request headers; send {} to clear'),
       },
       WRITES,
       async ({ domain, path, newDomain, newPath, service, ...changes }) => {

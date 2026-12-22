@@ -244,6 +244,9 @@ pub struct ProxyRoute {
     pub target_port: u16,
     pub tls: bool,
     pub force_https: bool,
+    // Set on every request forwarded to the service, replacing what the client sent.
+    #[serde(default)]
+    pub request_headers: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -6,6 +6,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { ProxyHostRepository } from '../repositories/proxy-host.repository';
 import { PrismaService } from '../../prisma/prisma.service';
+import { RequestHeadersValidator } from '../utils/request-headers.validator';
 import { ProxyHostMapper } from '../mappers/proxy-host.mapper';
 import { AgentRegistry } from '../../agent-gateway/registry/agent-registry.service';
 import { CreateProxyHostDto } from '../dto/create-proxy-host.dto';
@@ -35,6 +36,7 @@ export class ProxyHostsService {
     const service = await this.repository.serviceForOrg(user.orgId, dto.serviceId);
     if (!service) throw new BadRequestException('Target service not found');
 
+    this.assertRequestHeaders(dto.requestHeaders);
     const domain = dto.domain.trim().toLowerCase();
     await this.assertNotPanelDomain(domain);
     const host = await this.persist(() =>
@@ -46,6 +48,7 @@ export class ProxyHostsService {
         targetPort: dto.targetPort,
         ssl: dto.ssl ?? true,
         forceHttps: dto.forceHttps ?? true,
+        requestHeaders: dto.requestHeaders ?? {},
       }),
     );
     await this.registry.reconcileServer(service.serverId);
@@ -61,6 +64,7 @@ export class ProxyHostsService {
     const existing = await this.repository.findById(user.orgId, id);
     if (!existing) throw new NotFoundException('Proxy host not found');
 
+    this.assertRequestHeaders(dto.requestHeaders);
     const domain = dto.domain?.trim().toLowerCase();
     if (domain) await this.assertNotPanelDomain(domain);
 
@@ -80,6 +84,7 @@ export class ProxyHostsService {
         targetPort: dto.targetPort,
         ssl: dto.ssl,
         forceHttps: dto.ssl === false ? false : dto.forceHttps,
+        requestHeaders: dto.requestHeaders,
       }),
     );
     if (!updated) throw new NotFoundException('Proxy host not found');
@@ -115,6 +120,12 @@ export class ProxyHostsService {
       }
       throw error;
     }
+  }
+
+  private assertRequestHeaders(headers: unknown): void {
+    if (headers === undefined) return;
+    const problem = RequestHeadersValidator.problem(headers);
+    if (problem) throw new BadRequestException(problem);
   }
 
   private normalizePath(path?: string): string {

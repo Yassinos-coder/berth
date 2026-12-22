@@ -1,6 +1,7 @@
 import {
   IsBoolean,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   Matches,
@@ -39,4 +40,8 @@ export class UpdateProxyHostDto {
   @IsOptional()
   @IsBoolean()
   forceHttps?: boolean;
+
+  @IsOptional()
+  @IsObject()
+  requestHeaders?: Record<string, string>;
 }

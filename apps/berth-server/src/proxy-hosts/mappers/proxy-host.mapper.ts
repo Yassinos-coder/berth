@@ -12,6 +12,8 @@ export class ProxyHostMapper {
       targetPort: host.targetPort,
       ssl: host.ssl,
       forceHttps: host.forceHttps,
+      // Names only: the values can be secrets, and the panel never needs them back.
+      requestHeaderNames: Object.keys((host.requestHeaders as Record<string, string>) ?? {}),
       createdAt: host.createdAt.toISOString(),
     };
   }

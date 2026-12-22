@@ -2021,8 +2021,12 @@ const PROXY_MAX_FAILS: u32 = 3;
 // replicas, picks up a scaled-up replica within a second, and keeps working
 // while a container is swapped out: a failed dial is retried on another
 // replica, or for a few seconds until the new one answers.
-fn service_reverse_proxy(service_id: &str, port: u16) -> serde_json::Value {
-    serde_json::json!({
+fn service_reverse_proxy(
+    service_id: &str,
+    port: u16,
+    request_headers: &std::collections::BTreeMap<String, String>,
+) -> serde_json::Value {
+    let mut proxy = serde_json::json!({
         "handler": "reverse_proxy",
         "dynamic_upstreams": {
             "source": "a",
@@ -2046,7 +2050,16 @@ fn service_reverse_proxy(service_id: &str, port: u16) -> serde_json::Value {
             "dial_timeout": PROXY_DIAL_TIMEOUT,
             "response_header_timeout": PROXY_RESPONSE_HEADER_TIMEOUT,
         },
-    })
+    });
+    if !request_headers.is_empty() {
+        // `set` replaces a value the client sent, so an origin secret cannot be forged.
+        let set: serde_json::Map<String, serde_json::Value> = request_headers
+            .iter()
+            .map(|(name, value)| (name.clone(), serde_json::json!([value])))
+            .collect();
+        proxy["headers"] = serde_json::json!({ "request": { "set": set } });
+    }
+    proxy
 }
 
 // A visitor should not learn which proxy or framework sits in front of a service.
@@ -2110,7 +2123,7 @@ fn build_caddy_config(proxies: &[ProxyRoute], panel: Option<&PanelRoute>) -> ser
             }
             json!({
                 "match": [matcher],
-                "handle": [strip_identifying_headers(), service_reverse_proxy(&route.service_id, route.target_port)]
+                "handle": [strip_identifying_headers(), service_reverse_proxy(&route.service_id, route.target_port, &route.request_headers)]
             })
         })
         .collect();
@@ -2316,6 +2329,7 @@ mod caddy_config_tests {
             target_port: 3000,
             tls: true,
             force_https: true,
+            request_headers: Default::default(),
         }
     }
 
@@ -2323,6 +2337,23 @@ mod caddy_config_tests {
         // The first handler only strips identifying headers; the one that does the work is last.
         let handlers = &config["apps"]["http"]["servers"]["berth"]["routes"][index]["handle"];
         handlers[handlers.as_array().unwrap().len() - 1].clone()
+    }
+
+    #[test]
+    fn sets_request_headers_on_the_upstream_request() {
+        let mut with_secret = route("a.example.com", "/", "svc1");
+        with_secret
+            .request_headers
+            .insert("X-Origin-Secret".into(), "s3cret".into());
+        let config = build_caddy_config(
+            &[with_secret, route("b.example.com", "/", "svc2")],
+            None,
+        );
+        assert_eq!(
+            handler(&config, 0)["headers"]["request"]["set"]["X-Origin-Secret"][0],
+            "s3cret"
+        );
+        assert!(handler(&config, 1)["headers"].is_null());
     }
 
     #[test]

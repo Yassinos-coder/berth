@@ -7,5 +7,6 @@ export interface ProxyHostDto {
   targetPort: number;
   ssl: boolean;
   forceHttps: boolean;
+  requestHeaderNames: string[];
   createdAt: string;
 }

@@ -672,6 +672,9 @@ model ProxyHost {
   targetPort Int
   ssl        Boolean  @default(true)
   forceHttps Boolean  @default(true)
+  // Headers set on every request forwarded to the service (name -> value), e.g. an
+  // origin secret the service checks to refuse traffic that skipped the proxy.
+  requestHeaders Json @default("{}")
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 

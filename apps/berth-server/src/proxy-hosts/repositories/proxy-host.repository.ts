@@ -44,6 +44,7 @@ export class ProxyHostRepository {
     targetPort: number;
     ssl: boolean;
     forceHttps: boolean;
+    requestHeaders: Record<string, string>;
   }): Promise<ProxyHostWithService> {
     return this.prisma.proxyHost.create({ data, include: withService });
   }
@@ -58,6 +59,7 @@ export class ProxyHostRepository {
       targetPort?: number;
       ssl?: boolean;
       forceHttps?: boolean;
+      requestHeaders?: Record<string, string>;
     },
   ): Promise<ProxyHostWithService | null> {
     const result = await this.prisma.proxyHost.updateMany({

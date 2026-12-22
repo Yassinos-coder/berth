@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Request headers on proxy hosts. A domain can add headers (for example an origin secret) to every request it forwards, replacing any value the client sent. The panel shows only the header names. Set with `requestHeaders` on `create_proxy_host` / `update_proxy_host` or the API.
 - Per-service `autoDeploy` and `watchPaths`. A push only redeploys a service when auto-deploy is on and, if watch paths are set, a changed file matches one (a path prefix, an exact file or a trailing `**`). In a monorepo this stops a push from rebuilding and restarting databases. A force push, a new branch or a push with more than 19 commits still deploys, because the changed files cannot be known. Set both with `update_service` over MCP or the API.
 
 ### Changed

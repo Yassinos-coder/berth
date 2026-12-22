@@ -43,6 +43,7 @@ export class ReconcileRepository {
       targetPort: host.targetPort,
       tls: host.ssl,
       forceHttps: host.forceHttps,
+      requestHeaders: (host.requestHeaders as Record<string, string>) ?? {},
     }));
   }
 

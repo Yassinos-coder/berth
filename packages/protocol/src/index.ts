@@ -153,6 +153,8 @@ export interface ProxyRoute {
   targetPort: number;
   tls: boolean;
   forceHttps: boolean;
+  // Set on every request forwarded to the service (replacing the client's value).
+  requestHeaders?: Record<string, string>;
 }
 
 export interface PanelRoute {
