@@ -23,7 +23,9 @@ pub struct CrashWatch {
 
 impl CrashWatch {
     /// Feeds one poll of every managed container and returns the services whose
-    /// health changed since the last poll. Only transitions are returned, so a
+    /// state changed since the last poll. The first poll after the agent starts
+    /// reports every service once, so the panel converges on the truth after a
+    /// reconnect or an agent restart. Only changes are returned after that, so a
     /// crash-looping service produces one event, not one per poll.
     pub fn observe(
         &mut self,
@@ -74,8 +76,13 @@ fn classify(status: &str, recent_restarts: u64) -> ServiceState {
     if lower.starts_with("restarting") {
         ServiceState::Crashed
     } else if lower.starts_with("up") {
+        // Docker appends the HEALTHCHECK verdict when the image defines one.
         if recent_restarts >= CRASH_LOOP_RESTARTS {
             ServiceState::Crashed
+        } else if lower.contains("(unhealthy)") {
+            ServiceState::Unhealthy
+        } else if lower.contains("health: starting") {
+            ServiceState::Starting
         } else {
             ServiceState::Running
         }
@@ -91,6 +98,8 @@ fn classify(status: &str, recent_restarts: u64) -> ServiceState {
 fn aggregate(states: &[ServiceState]) -> ServiceState {
     if states.iter().any(|s| matches!(s, ServiceState::Crashed)) {
         ServiceState::Crashed
+    } else if states.iter().any(|s| matches!(s, ServiceState::Unhealthy)) {
+        ServiceState::Unhealthy
     } else if states.iter().any(|s| matches!(s, ServiceState::Running)) {
         ServiceState::Running
     } else if states.iter().any(|s| matches!(s, ServiceState::Starting)) {
@@ -101,12 +110,9 @@ fn aggregate(states: &[ServiceState]) -> ServiceState {
 }
 
 fn transition(previous: Option<&ServiceState>, current: &ServiceState) -> Option<ServiceState> {
-    let was_crashed = matches!(previous, Some(ServiceState::Crashed));
-    match current {
-        ServiceState::Crashed if !was_crashed => Some(ServiceState::Crashed),
-        ServiceState::Running if was_crashed => Some(ServiceState::Running),
-        _ => None,
-    }
+    let unchanged = previous
+        .is_some_and(|previous| std::mem::discriminant(previous) == std::mem::discriminant(current));
+    (!unchanged).then(|| current.clone())
 }
 
 pub fn parse_listing(listing: &str, restarts: &HashMap<String, u64>) -> Vec<ContainerObservation> {
@@ -158,10 +164,11 @@ mod tests {
     }
 
     #[test]
-    fn a_healthy_service_reports_nothing() {
+    fn a_healthy_service_is_reported_once_then_nothing() {
         let mut watch = CrashWatch::default();
         let t = Instant::now();
-        assert!(step(&mut watch, t, "Up 2 minutes", 0).is_empty());
+        let first = step(&mut watch, t, "Up 2 minutes", 0);
+        assert!(matches!(first[0].1, ServiceState::Running));
         assert!(step(&mut watch, t + WATCH_INTERVAL, "Up 2 minutes", 0).is_empty());
     }
 
@@ -223,11 +230,31 @@ mod tests {
     }
 
     #[test]
-    fn a_deliberate_stop_is_not_a_crash() {
+    fn a_deliberate_stop_is_reported_as_stopped_not_crashed() {
         let mut watch = CrashWatch::default();
         let t = Instant::now();
         step(&mut watch, t, "Up 1 minute", 0);
-        assert!(step(&mut watch, t + WATCH_INTERVAL, "Exited (0) 2 seconds ago", 0).is_empty());
+        let changes = step(&mut watch, t + WATCH_INTERVAL, "Exited (0) 2 seconds ago", 0);
+        assert!(matches!(changes[0].1, ServiceState::Stopped));
+    }
+
+    #[test]
+    fn a_container_is_starting_until_its_healthcheck_passes() {
+        let mut watch = CrashWatch::default();
+        let t = Instant::now();
+        let first = step(&mut watch, t, "Up 3 seconds (health: starting)", 0);
+        assert!(matches!(first[0].1, ServiceState::Starting));
+        let healthy = step(&mut watch, t + WATCH_INTERVAL, "Up 13 seconds (healthy)", 0);
+        assert!(matches!(healthy[0].1, ServiceState::Running));
+        let sick = step(&mut watch, t + WATCH_INTERVAL * 2, "Up 23 seconds (unhealthy)", 0);
+        assert!(matches!(sick[0].1, ServiceState::Unhealthy));
+    }
+
+    #[test]
+    fn a_container_that_is_up_without_a_healthcheck_is_running_at_once() {
+        let mut watch = CrashWatch::default();
+        let first = step(&mut watch, Instant::now(), "Up 2 seconds", 0);
+        assert!(matches!(first[0].1, ServiceState::Running));
     }
 
     #[test]

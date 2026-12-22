@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The agent reports a service's real container state as it changes, not only at the end of a reconcile. A service no longer shows "Starting" for the length of a long build queue, or forever when the connection dropped before the final report. After a reconnect or agent restart it reports every service once. When an image defines a Docker `HEALTHCHECK`, `health: starting` shows as Starting and `unhealthy` as Unhealthy.
 - The agent applies proxy routes at the start of a reconcile as well as the end, so a new domain or header rule no longer waits behind a long build queue.
 - The proxy removes the `Server`, `X-Powered-By` and `Via` response headers, so a visitor cannot tell which proxy or framework serves a domain.
 - Author and website link in the README.
