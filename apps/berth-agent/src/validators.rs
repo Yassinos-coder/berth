@@ -153,9 +153,17 @@ mod tests {
     fn a_run_once_service_cannot_be_replicated() {
         assert!(validate_spec(&spec(json!({ "stopGracePeriodSeconds": 1800 }))).is_ok());
         assert!(validate_spec(&spec(json!({ "stopGracePeriodSeconds": 7201 }))).is_err());
-        assert!(validate_spec(&spec(json!({ "deployStrategy": "recreate", "replicas": 2 }))).is_err());
-        assert!(validate_spec(&spec(json!({ "deployStrategy": "recreate", "replicas": 1 }))).is_ok());
-        assert!(validate_spec(&spec(json!({ "deployStrategy": "rolling", "replicas": 2 }))).is_ok());
+        assert!(validate_spec(&spec(
+            json!({ "deployStrategy": "recreate", "replicas": 2 })
+        ))
+        .is_err());
+        assert!(validate_spec(&spec(
+            json!({ "deployStrategy": "recreate", "replicas": 1 })
+        ))
+        .is_ok());
+        assert!(
+            validate_spec(&spec(json!({ "deployStrategy": "rolling", "replicas": 2 }))).is_ok()
+        );
     }
 
     #[test]

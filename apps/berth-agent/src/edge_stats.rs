@@ -65,7 +65,11 @@ fn percentile(sorted: &[f64], pct: usize) -> u64 {
 
 fn parse_access_line(line: &str) -> Option<(String, u16, f64)> {
     let value: serde_json::Value = serde_json::from_str(line).ok()?;
-    if !value.get("logger")?.as_str()?.starts_with("http.log.access") {
+    if !value
+        .get("logger")?
+        .as_str()?
+        .starts_with("http.log.access")
+    {
         return None;
     }
     let status = value.get("status")?.as_u64()?;
@@ -96,7 +100,11 @@ mod tests {
     }
 
     fn entry(entries: &[EdgeStatEntry], domain: &str) -> EdgeStatEntry {
-        entries.iter().find(|e| e.domain == domain).cloned().expect("domain present")
+        entries
+            .iter()
+            .find(|e| e.domain == domain)
+            .cloned()
+            .expect("domain present")
     }
 
     #[test]

@@ -13,8 +13,12 @@ impl ExecManager {
     }
 
     pub async fn start(&self, session_id: String, _container_name: String) {
-        super::emit_output(&self.tx, &session_id, "interactive shells are only supported on Linux\r\n".into())
-            .await;
+        super::emit_output(
+            &self.tx,
+            &session_id,
+            "interactive shells are only supported on Linux\r\n".into(),
+        )
+        .await;
         super::emit_exit(&self.tx, &session_id, None).await;
     }
 

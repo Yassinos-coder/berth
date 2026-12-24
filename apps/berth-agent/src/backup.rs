@@ -28,10 +28,7 @@ pub async fn run_backup(
         .stderr(Stdio::piped())
         .spawn()?;
 
-    let mut stdout = child
-        .stdout
-        .take()
-        .ok_or("failed to capture dump output")?;
+    let mut stdout = child.stdout.take().ok_or("failed to capture dump output")?;
     let mut file = fs::File::create(&local_path).await?;
     let size = tokio::io::copy(&mut stdout, &mut file).await?;
     drop(file);

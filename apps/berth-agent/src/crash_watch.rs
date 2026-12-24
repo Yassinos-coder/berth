@@ -51,9 +51,11 @@ impl CrashWatch {
         }
 
         let live: Vec<&str> = observations.iter().map(|o| o.name.as_str()).collect();
-        self.restarts.retain(|name, _| live.contains(&name.as_str()));
+        self.restarts
+            .retain(|name, _| live.contains(&name.as_str()));
         let services: Vec<&str> = observations.iter().map(|o| o.service_id.as_str()).collect();
-        self.reported.retain(|id, _| services.contains(&id.as_str()));
+        self.reported
+            .retain(|id, _| services.contains(&id.as_str()));
         changes
     }
 
@@ -110,8 +112,9 @@ fn aggregate(states: &[ServiceState]) -> ServiceState {
 }
 
 fn transition(previous: Option<&ServiceState>, current: &ServiceState) -> Option<ServiceState> {
-    let unchanged = previous
-        .is_some_and(|previous| std::mem::discriminant(previous) == std::mem::discriminant(current));
+    let unchanged = previous.is_some_and(|previous| {
+        std::mem::discriminant(previous) == std::mem::discriminant(current)
+    });
     (!unchanged).then(|| current.clone())
 }
 
@@ -141,7 +144,10 @@ pub fn parse_restart_counts(inspect: &str) -> HashMap<String, u64> {
         .lines()
         .filter_map(|line| {
             let (name, count) = line.split_once('\t')?;
-            Some((name.trim().trim_start_matches('/').to_string(), count.trim().parse().ok()?))
+            Some((
+                name.trim().trim_start_matches('/').to_string(),
+                count.trim().parse().ok()?,
+            ))
         })
         .collect()
 }
@@ -159,7 +165,12 @@ mod tests {
         }
     }
 
-    fn step(watch: &mut CrashWatch, at: Instant, status: &str, restarts: u64) -> Vec<(String, ServiceState)> {
+    fn step(
+        watch: &mut CrashWatch,
+        at: Instant,
+        status: &str,
+        restarts: u64,
+    ) -> Vec<(String, ServiceState)> {
         watch.observe(at, &[observation(status, restarts)])
     }
 
@@ -177,10 +188,21 @@ mod tests {
         let mut watch = CrashWatch::default();
         let t = Instant::now();
         step(&mut watch, t, "Up 1 minute", 0);
-        let first = step(&mut watch, t + WATCH_INTERVAL, "Exited (1) 2 seconds ago", 0);
+        let first = step(
+            &mut watch,
+            t + WATCH_INTERVAL,
+            "Exited (1) 2 seconds ago",
+            0,
+        );
         assert_eq!(first.len(), 1);
         assert!(matches!(first[0].1, ServiceState::Crashed));
-        assert!(step(&mut watch, t + WATCH_INTERVAL * 2, "Exited (1) 12 seconds ago", 0).is_empty());
+        assert!(step(
+            &mut watch,
+            t + WATCH_INTERVAL * 2,
+            "Exited (1) 12 seconds ago",
+            0
+        )
+        .is_empty());
     }
 
     #[test]
@@ -198,7 +220,12 @@ mod tests {
     #[test]
     fn restarting_status_counts_as_crashed() {
         let mut watch = CrashWatch::default();
-        let changes = step(&mut watch, Instant::now(), "Restarting (1) 3 seconds ago", 4);
+        let changes = step(
+            &mut watch,
+            Instant::now(),
+            "Restarting (1) 3 seconds ago",
+            4,
+        );
         assert!(matches!(changes[0].1, ServiceState::Crashed));
     }
 
@@ -234,7 +261,12 @@ mod tests {
         let mut watch = CrashWatch::default();
         let t = Instant::now();
         step(&mut watch, t, "Up 1 minute", 0);
-        let changes = step(&mut watch, t + WATCH_INTERVAL, "Exited (0) 2 seconds ago", 0);
+        let changes = step(
+            &mut watch,
+            t + WATCH_INTERVAL,
+            "Exited (0) 2 seconds ago",
+            0,
+        );
         assert!(matches!(changes[0].1, ServiceState::Stopped));
     }
 
@@ -246,7 +278,12 @@ mod tests {
         assert!(matches!(first[0].1, ServiceState::Starting));
         let healthy = step(&mut watch, t + WATCH_INTERVAL, "Up 13 seconds (healthy)", 0);
         assert!(matches!(healthy[0].1, ServiceState::Running));
-        let sick = step(&mut watch, t + WATCH_INTERVAL * 2, "Up 23 seconds (unhealthy)", 0);
+        let sick = step(
+            &mut watch,
+            t + WATCH_INTERVAL * 2,
+            "Up 23 seconds (unhealthy)",
+            0,
+        );
         assert!(matches!(sick[0].1, ServiceState::Unhealthy));
     }
 
@@ -260,8 +297,14 @@ mod tests {
     #[test]
     fn one_crash_looping_replica_marks_the_service_crashed() {
         let mut watch = CrashWatch::default();
-        let healthy = ContainerObservation { name: "berth-svc".into(), ..observation("Up 1 hour", 0) };
-        let broken = ContainerObservation { name: "berth-svc-replica-1".into(), ..observation("Restarting (1) 2 seconds ago", 0) };
+        let healthy = ContainerObservation {
+            name: "berth-svc".into(),
+            ..observation("Up 1 hour", 0)
+        };
+        let broken = ContainerObservation {
+            name: "berth-svc-replica-1".into(),
+            ..observation("Restarting (1) 2 seconds ago", 0)
+        };
         let changes = watch.observe(Instant::now(), &[healthy, broken]);
         assert!(matches!(changes[0].1, ServiceState::Crashed));
     }
@@ -272,7 +315,8 @@ mod tests {
         assert_eq!(restarts.get("berth-a"), Some(&2));
         assert!(!restarts.contains_key("berth-b"));
 
-        let listing = "berth-a\tsvc-a\tUp 1 minute\nberth-a-next\tsvc-a\tCreated\nberth-proxy\t\tUp 3 days\n";
+        let listing =
+            "berth-a\tsvc-a\tUp 1 minute\nberth-a-next\tsvc-a\tCreated\nberth-proxy\t\tUp 3 days\n";
         let parsed = parse_listing(listing, &restarts);
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed[0].restart_count, 2);

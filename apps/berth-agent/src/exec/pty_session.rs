@@ -39,34 +39,63 @@ impl ExecManager {
         let (pty, pts) = match pty_process::open() {
             Ok(pair) => pair,
             Err(error) => {
-                super::emit_output(&self.tx, &session_id, format!("failed to allocate pty: {error}\r\n"))
-                    .await;
+                super::emit_output(
+                    &self.tx,
+                    &session_id,
+                    format!("failed to allocate pty: {error}\r\n"),
+                )
+                .await;
                 super::emit_exit(&self.tx, &session_id, None).await;
                 return;
             }
         };
         if let Err(error) = pty.resize(Size::new(DEFAULT_ROWS, DEFAULT_COLS)) {
-            super::emit_output(&self.tx, &session_id, format!("failed to size pty: {error}\r\n"))
-                .await;
+            super::emit_output(
+                &self.tx,
+                &session_id,
+                format!("failed to size pty: {error}\r\n"),
+            )
+            .await;
         }
 
         let child = pty_process::Command::new(&self.docker_bin)
-            .args(["exec", "-it", "-e", "TERM=xterm-256color", &container_name, "sh"])
+            .args([
+                "exec",
+                "-it",
+                "-e",
+                "TERM=xterm-256color",
+                &container_name,
+                "sh",
+            ])
             .spawn(pts);
         let child = match child {
             Ok(child) => child,
             Err(error) => {
-                super::emit_output(&self.tx, &session_id, format!("failed to start shell: {error}\r\n"))
-                    .await;
+                super::emit_output(
+                    &self.tx,
+                    &session_id,
+                    format!("failed to start shell: {error}\r\n"),
+                )
+                .await;
                 super::emit_exit(&self.tx, &session_id, None).await;
                 return;
             }
         };
 
         let (cmd_tx, cmd_rx) = mpsc::unbounded_channel();
-        self.sessions.lock().await.insert(session_id.clone(), cmd_tx);
+        self.sessions
+            .lock()
+            .await
+            .insert(session_id.clone(), cmd_tx);
 
-        run_session(session_id, pty, child, cmd_rx, self.sessions.clone(), self.tx.clone());
+        run_session(
+            session_id,
+            pty,
+            child,
+            cmd_rx,
+            self.sessions.clone(),
+            self.tx.clone(),
+        );
     }
 
     pub async fn input(&self, session_id: &str, data: &str) {
@@ -91,7 +120,6 @@ impl ExecManager {
             let _ = cmd_tx.send(SessionCommand::Stop);
         }
     }
-
 }
 
 fn run_session(

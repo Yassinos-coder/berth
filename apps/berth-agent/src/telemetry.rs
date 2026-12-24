@@ -10,8 +10,8 @@ use tokio::task::JoinHandle;
 
 use crate::crash_watch::{parse_listing, parse_restart_counts, CrashWatch, WATCH_INTERVAL};
 use crate::docker::AgentResult;
-use crate::host::root_disk_usage_gb;
 use crate::edge_stats::EdgeAggregator;
+use crate::host::root_disk_usage_gb;
 use crate::protocol::AgentToPanel;
 
 const METRICS_INTERVAL: Duration = Duration::from_secs(4);
@@ -65,7 +65,9 @@ impl Telemetry {
             while !tx.is_closed() {
                 match poll_containers(&docker_bin).await {
                     Ok(observations) => {
-                        for (service_id, state) in watch.observe(std::time::Instant::now(), &observations) {
+                        for (service_id, state) in
+                            watch.observe(std::time::Instant::now(), &observations)
+                        {
                             let event = AgentToPanel::ServiceStatus {
                                 service_id,
                                 state,
@@ -127,7 +129,10 @@ impl Telemetry {
             while !tx.is_closed() {
                 let volumes = crate::volumes::read_usage(&crate::volumes::data_root()).await;
                 if !volumes.is_empty()
-                    && tx.send(AgentToPanel::VolumeUsage { volumes }).await.is_err()
+                    && tx
+                        .send(AgentToPanel::VolumeUsage { volumes })
+                        .await
+                        .is_err()
                 {
                     break;
                 }
@@ -248,7 +253,9 @@ async fn tail_logs(
     Ok(())
 }
 
-async fn poll_containers(docker_bin: &str) -> AgentResult<Vec<crate::crash_watch::ContainerObservation>> {
+async fn poll_containers(
+    docker_bin: &str,
+) -> AgentResult<Vec<crate::crash_watch::ContainerObservation>> {
     let listing = Command::new(docker_bin)
         .args([
             "ps",
@@ -365,7 +372,10 @@ async fn tail_caddy_access_log(
     docker_bin: &str,
     aggregator: &Arc<Mutex<EdgeAggregator>>,
 ) -> AgentResult<()> {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs().to_string();
+    let since = SystemTime::now()
+        .duration_since(UNIX_EPOCH)?
+        .as_secs()
+        .to_string();
     let mut child = Command::new(docker_bin)
         .args(["logs", "-f", "--since", &since, CADDY_CONTAINER_NAME])
         .kill_on_drop(true)

@@ -26,7 +26,11 @@ pub(crate) async fn emit_output(tx: &mpsc::Sender<AgentToPanel>, session_id: &st
         .await;
 }
 
-pub(crate) async fn emit_exit(tx: &mpsc::Sender<AgentToPanel>, session_id: &str, exit_code: Option<i32>) {
+pub(crate) async fn emit_exit(
+    tx: &mpsc::Sender<AgentToPanel>,
+    session_id: &str,
+    exit_code: Option<i32>,
+) {
     let _ = tx
         .send(AgentToPanel::ExecExit {
             session_id: session_id.to_string(),

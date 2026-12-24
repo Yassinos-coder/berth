@@ -38,7 +38,13 @@ impl Step {
     }
 
     fn owned(program: &str, args: Vec<String>) -> Self {
-        Self { program: program.to_string(), args, ok_exit_codes: vec![0], optional: false, host_ns: false }
+        Self {
+            program: program.to_string(),
+            args,
+            ok_exit_codes: vec![0],
+            optional: false,
+            host_ns: false,
+        }
     }
 
     /// The agent's unit is sandboxed into a private mount namespace, so a mount made by the agent itself is
@@ -54,8 +60,10 @@ impl Step {
         if !self.host_ns {
             return (self.program.clone(), self.args.clone());
         }
-        let mut args: Vec<String> =
-            ["--quiet", "--wait", "--collect", "--pipe", "--"].iter().map(|arg| arg.to_string()).collect();
+        let mut args: Vec<String> = ["--quiet", "--wait", "--collect", "--pipe", "--"]
+            .iter()
+            .map(|arg| arg.to_string())
+            .collect();
         args.push(self.program.clone());
         args.extend(self.args.iter().cloned());
         ("systemd-run".to_string(), args)
@@ -97,7 +105,10 @@ pub fn validate_name(name: &str) -> Result<(), String> {
     let valid = !name.is_empty()
         && name.len() <= 128
         && !name.contains("..")
-        && name.chars().next().is_some_and(|c| c.is_ascii_alphanumeric())
+        && name
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphanumeric())
         && name
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'));
@@ -149,7 +160,11 @@ pub async fn read_usage(root: &str) -> Vec<crate::protocol::VolumeUsageEntry> {
         };
         let text = String::from_utf8_lossy(&output.stdout);
         if let Some((used_mb, total_mb)) = usage_from_df(&text, &mount) {
-            found.push(crate::protocol::VolumeUsageEntry { name, used_mb, total_mb });
+            found.push(crate::protocol::VolumeUsageEntry {
+                name,
+                used_mb,
+                total_mb,
+            });
         }
     }
     found
@@ -164,7 +179,13 @@ fn rmdir_lost_found(image: &str) -> Action {
 }
 
 fn mount_step(image: &str, mount_point: &str) -> Action {
-    Action::Run(Step::new("mount", &["-t", "ext4", "-o", "loop,nofail", image, mount_point]).on_host())
+    Action::Run(
+        Step::new(
+            "mount",
+            &["-t", "ext4", "-o", "loop,nofail", image, mount_point],
+        )
+        .on_host(),
+    )
 }
 
 fn unmount_step(mount_point: &str) -> Action {
@@ -199,15 +220,32 @@ pub fn create_steps(root: &str, docker: &str, name: &str, size_gb: u64) -> Vec<A
     let mount = mount_point(root, name);
     let label: String = format!("b-{name}").chars().take(16).collect();
     vec![
-        Action::Run(Step::owned("mkdir", vec!["-p".into(), format!("{root}/volumes"), mount.clone()])),
-        Action::Run(Step::owned("truncate", vec!["-s".into(), format!("{size_gb}G"), image.clone()])),
+        Action::Run(Step::owned(
+            "mkdir",
+            vec!["-p".into(), format!("{root}/volumes"), mount.clone()],
+        )),
+        Action::Run(Step::owned(
+            "truncate",
+            vec!["-s".into(), format!("{size_gb}G"), image.clone()],
+        )),
         Action::Run(Step::owned(
             "mkfs.ext4",
-            vec!["-F".into(), "-q".into(), "-m".into(), "0".into(), "-L".into(), label, image.clone()],
+            vec![
+                "-F".into(),
+                "-q".into(),
+                "-m".into(),
+                "0".into(),
+                "-L".into(),
+                label,
+                image.clone(),
+            ],
         )),
         rmdir_lost_found(&image),
         Action::Run(Step::new("chattr", &["+i", &mount]).optional()),
-        Action::FstabAdd { image: image.clone(), mount_point: mount.clone() },
+        Action::FstabAdd {
+            image: image.clone(),
+            mount_point: mount.clone(),
+        },
         mount_step(&image, &mount),
         volume_create_step(docker, &mount, name),
     ]
@@ -224,13 +262,22 @@ pub fn resize_steps(root: &str, name: &str, current_bytes: u64, size_gb: u64) ->
     let check = Action::Run(Step::new("e2fsck", &["-f", "-y", &image]).ok_codes(&[0, 1]));
     let mut steps = vec![unmount_step(&mount)];
     if wanted > current_bytes {
-        steps.push(Action::Run(Step::owned("truncate", vec!["-s".into(), size, image.clone()])));
+        steps.push(Action::Run(Step::owned(
+            "truncate",
+            vec!["-s".into(), size, image.clone()],
+        )));
         steps.push(check);
         steps.push(Action::Run(Step::new("resize2fs", &[&image])));
     } else {
         steps.push(check);
-        steps.push(Action::Run(Step::owned("resize2fs", vec![image.clone(), size.clone()])));
-        steps.push(Action::Run(Step::owned("truncate", vec!["-s".into(), size, image.clone()])));
+        steps.push(Action::Run(Step::owned(
+            "resize2fs",
+            vec![image.clone(), size.clone()],
+        )));
+        steps.push(Action::Run(Step::owned(
+            "truncate",
+            vec!["-s".into(), size, image.clone()],
+        )));
     }
     steps.push(rmdir_lost_found(&image));
     steps.push(mount_step(&image, &mount));
@@ -279,7 +326,11 @@ pub fn classify(options_json: &str) -> BackingKind {
         Err(_) => return BackingKind::Other,
     };
     let Some(object) = value.as_object() else {
-        return if value.is_null() { BackingKind::Plain } else { BackingKind::Other };
+        return if value.is_null() {
+            BackingKind::Plain
+        } else {
+            BackingKind::Other
+        };
     };
     if object.is_empty() {
         return BackingKind::Plain;
@@ -345,7 +396,9 @@ pub struct VolumeManager {
 
 impl VolumeManager {
     pub fn new(docker_bin: impl Into<String>) -> Self {
-        Self { docker_bin: docker_bin.into() }
+        Self {
+            docker_bin: docker_bin.into(),
+        }
     }
 
     /// Makes sure the volume described by `volume` exists and returns the Docker
@@ -364,7 +417,13 @@ impl VolumeManager {
         let root = data_root();
         match self.backing(&volume.name).await? {
             None => {
-                self.run(&create_steps(&root, &self.docker_bin, &volume.name, size_gb)).await?;
+                self.run(&create_steps(
+                    &root,
+                    &self.docker_bin,
+                    &volume.name,
+                    size_gb,
+                ))
+                .await?;
                 Ok(volume.name.clone())
             }
             Some(BackingKind::Mounted(device)) => {
@@ -401,7 +460,9 @@ impl VolumeManager {
                 let (target, steps) = migrate_steps(root, &self.docker_bin, name, size_gb);
                 if let Err(error) = self.run(&steps).await {
                     self.discard_partial(root, &target).await;
-                    return Err(format!("could not copy {name} into a limited volume: {error}").into());
+                    return Err(
+                        format!("could not copy {name} into a limited volume: {error}").into(),
+                    );
                 }
                 Ok(target)
             }
@@ -410,7 +471,10 @@ impl VolumeManager {
 
     async fn discard_partial(&self, root: &str, name: &str) {
         let mount = mount_point(root, name);
-        let _ = Command::new(&self.docker_bin).args(["volume", "rm", "-f", name]).output().await;
+        let _ = Command::new(&self.docker_bin)
+            .args(["volume", "rm", "-f", name])
+            .output()
+            .await;
         let _ = self.run(&[unmount_step(&mount)]).await;
         let _ = Command::new("chattr").args(["-i", &mount]).output().await;
         let _ = std::fs::remove_dir(&mount);
@@ -433,11 +497,15 @@ impl VolumeManager {
 
     async fn reattach(&self, root: &str, name: &str) -> AgentResult<()> {
         let mount = mount_point(root, name);
-        let mounted = Command::new("findmnt").args(["-rn", &mount]).output().await?;
+        let mounted = Command::new("findmnt")
+            .args(["-rn", &mount])
+            .output()
+            .await?;
         if mounted.status.success() && !mounted.stdout.is_empty() {
             return Ok(());
         }
-        self.run(&[mount_step(&image_path(root, name), &mount)]).await
+        self.run(&[mount_step(&image_path(root, name), &mount)])
+            .await
     }
 
     fn expect_mount(&self, root: &str, name: &str, device: &str) -> AgentResult<()> {
@@ -465,7 +533,11 @@ impl VolumeManager {
         if self.backing(name).await?.is_some() {
             return Ok(());
         }
-        self.run(&[Action::Run(Step::new(&self.docker_bin, &["volume", "create", name]))]).await
+        self.run(&[Action::Run(Step::new(
+            &self.docker_bin,
+            &["volume", "create", name],
+        ))])
+        .await
     }
 
     async fn ensure_unused(&self, name: &str) -> AgentResult<()> {
@@ -552,7 +624,10 @@ mod tests {
         let out = "Filesystem 1024-blocks Used Available Capacity Mounted on
 /dev/loop3 1998672 524288 1355000 28% /var/lib/berth/mounts/data
 ";
-        assert_eq!(usage_from_df(out, "/var/lib/berth/mounts/data"), Some((512, 1951)));
+        assert_eq!(
+            usage_from_df(out, "/var/lib/berth/mounts/data"),
+            Some((512, 1951))
+        );
     }
 
     #[test]
@@ -573,13 +648,24 @@ mod tests {
         let mount = mount_step("/v/a.img", "/m/a");
         let unmount = unmount_step("/m/a");
         for action in [mount, unmount] {
-            let Action::Run(step) = action else { panic!("a command step") };
+            let Action::Run(step) = action else {
+                panic!("a command step")
+            };
             assert!(step.host_ns, "{} must run on the host", step.program);
             let (program, args) = step.command_line();
             assert_eq!(program, "systemd-run");
-            assert!(args.contains(&"--wait".to_string()), "the exit code must come back");
-            assert!(args.contains(&"--pipe".to_string()), "mount's error text must come back");
-            let tail = args.iter().position(|arg| arg == &step.program).expect("the real command follows");
+            assert!(
+                args.contains(&"--wait".to_string()),
+                "the exit code must come back"
+            );
+            assert!(
+                args.contains(&"--pipe".to_string()),
+                "mount's error text must come back"
+            );
+            let tail = args
+                .iter()
+                .position(|arg| arg == &step.program)
+                .expect("the real command follows");
             assert_eq!(&args[tail + 1..], &step.args[..]);
         }
     }
@@ -588,7 +674,13 @@ mod tests {
     fn other_steps_run_where_they_are() {
         let step = Step::new("truncate", &["-s", "1G", "/v/a.img"]);
         assert!(!step.host_ns);
-        assert_eq!(step.command_line(), ("truncate".to_string(), vec!["-s".to_string(), "1G".to_string(), "/v/a.img".to_string()]));
+        assert_eq!(
+            step.command_line(),
+            (
+                "truncate".to_string(),
+                vec!["-s".to_string(), "1G".to_string(), "/v/a.img".to_string()]
+            )
+        );
     }
 
     #[test]
@@ -610,7 +702,10 @@ mod tests {
 
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "new\n");
         let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
-        assert_eq!(mode, 0o644, "the agent's UMask=0077 must not turn /etc/fstab into 0600");
+        assert_eq!(
+            mode, 0o644,
+            "the agent's UMask=0077 must not turn /etc/fstab into 0600"
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -624,7 +719,10 @@ mod tests {
 
         replace_file_keeping_mode(path.to_str().unwrap(), "x\n").unwrap();
 
-        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o644);
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o644
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -655,11 +753,26 @@ mod tests {
         let actions = create_steps(ROOT, "docker", "app-data", 10);
         assert_eq!(
             programs(&actions),
-            ["mkdir", "truncate", "mkfs.ext4", "debugfs", "chattr", "fstab", "mount", "docker"]
+            [
+                "mkdir",
+                "truncate",
+                "mkfs.ext4",
+                "debugfs",
+                "chattr",
+                "fstab",
+                "mount",
+                "docker"
+            ]
         );
         let steps = steps_of(&actions);
-        assert_eq!(steps[1].args, ["-s", "10G", "/var/lib/berth/volumes/app-data.img"]);
-        assert!(steps[2].args.contains(&"-m".to_string()), "no reserved blocks, so the whole size is usable");
+        assert_eq!(
+            steps[1].args,
+            ["-s", "10G", "/var/lib/berth/volumes/app-data.img"]
+        );
+        assert!(
+            steps[2].args.contains(&"-m".to_string()),
+            "no reserved blocks, so the whole size is usable"
+        );
         let create = &steps.last().unwrap().args;
         assert!(create.contains(&"type=none".to_string()));
         assert!(create.contains(&"o=bind".to_string()));
@@ -670,11 +783,23 @@ mod tests {
     #[test]
     fn guards_the_empty_mount_point_so_a_missing_mount_cannot_fill_the_host_disk() {
         let actions = create_steps(ROOT, "docker", "app-data", 1);
-        let guard = steps_of(&actions).into_iter().find(|s| s.program == "chattr").unwrap();
+        let guard = steps_of(&actions)
+            .into_iter()
+            .find(|s| s.program == "chattr")
+            .unwrap();
         assert_eq!(guard.args, ["+i", "/var/lib/berth/mounts/app-data"]);
-        let mount_index = programs(&actions).iter().position(|p| p == "mount").unwrap();
-        let guard_index = programs(&actions).iter().position(|p| p == "chattr").unwrap();
-        assert!(guard_index < mount_index, "the guard goes on before the filesystem is mounted over it");
+        let mount_index = programs(&actions)
+            .iter()
+            .position(|p| p == "mount")
+            .unwrap();
+        let guard_index = programs(&actions)
+            .iter()
+            .position(|p| p == "chattr")
+            .unwrap();
+        assert!(
+            guard_index < mount_index,
+            "the guard goes on before the filesystem is mounted over it"
+        );
     }
 
     #[test]
@@ -687,7 +812,10 @@ mod tests {
     #[test]
     fn removes_lost_and_found_but_never_fails_if_it_is_already_gone() {
         let actions = create_steps(ROOT, "docker", "app-data", 1);
-        let step = steps_of(&actions).into_iter().find(|s| s.program == "debugfs").unwrap();
+        let step = steps_of(&actions)
+            .into_iter()
+            .find(|s| s.program == "debugfs")
+            .unwrap();
         assert!(step.optional);
         assert_eq!(step.args[2], "rmdir lost+found");
     }
@@ -695,7 +823,10 @@ mod tests {
     #[test]
     fn volume_labels_fit_the_ext4_limit() {
         let actions = create_steps(ROOT, "docker", &"x".repeat(100), 1);
-        let mkfs = steps_of(&actions).into_iter().find(|s| s.program == "mkfs.ext4").unwrap();
+        let mkfs = steps_of(&actions)
+            .into_iter()
+            .find(|s| s.program == "mkfs.ext4")
+            .unwrap();
         let label_index = mkfs.args.iter().position(|arg| arg == "-L").unwrap() + 1;
         assert!(mkfs.args[label_index].len() <= 16);
     }
@@ -703,15 +834,41 @@ mod tests {
     #[test]
     fn growing_unmounts_extends_the_file_then_the_filesystem_and_remounts() {
         let actions = resize_steps(ROOT, "a", 5 * GB, 10);
-        assert_eq!(programs(&actions), ["umount", "truncate", "e2fsck", "resize2fs", "debugfs", "mount"]);
-        assert_eq!(steps_of(&actions)[1].args, ["-s", "10G", "/var/lib/berth/volumes/a.img"]);
+        assert_eq!(
+            programs(&actions),
+            [
+                "umount",
+                "truncate",
+                "e2fsck",
+                "resize2fs",
+                "debugfs",
+                "mount"
+            ]
+        );
+        assert_eq!(
+            steps_of(&actions)[1].args,
+            ["-s", "10G", "/var/lib/berth/volumes/a.img"]
+        );
     }
 
     #[test]
     fn shrinking_trims_the_filesystem_before_the_file() {
         let actions = resize_steps(ROOT, "a", 10 * GB, 5);
-        assert_eq!(programs(&actions), ["umount", "e2fsck", "resize2fs", "truncate", "debugfs", "mount"]);
-        assert_eq!(steps_of(&actions)[2].args, ["/var/lib/berth/volumes/a.img", "5G"]);
+        assert_eq!(
+            programs(&actions),
+            [
+                "umount",
+                "e2fsck",
+                "resize2fs",
+                "truncate",
+                "debugfs",
+                "mount"
+            ]
+        );
+        assert_eq!(
+            steps_of(&actions)[2].args,
+            ["/var/lib/berth/volumes/a.img", "5G"]
+        );
     }
 
     #[test]
@@ -722,7 +879,10 @@ mod tests {
     #[test]
     fn a_filesystem_check_that_fixed_something_is_not_a_failure() {
         let actions = resize_steps(ROOT, "a", 5 * GB, 10);
-        let check = steps_of(&actions).into_iter().find(|s| s.program == "e2fsck").unwrap();
+        let check = steps_of(&actions)
+            .into_iter()
+            .find(|s| s.program == "e2fsck")
+            .unwrap();
         assert_eq!(check.ok_exit_codes, [0, 1]);
     }
 
@@ -732,9 +892,24 @@ mod tests {
         assert_eq!(target, "db-data-sized");
         let steps = steps_of(&actions);
         let all: Vec<String> = steps.iter().flat_map(|s| s.args.clone()).collect();
-        assert!(all.contains(&"db-data:/from:ro".to_string()), "the original is mounted read-only");
-        assert!(!steps.iter().any(|s| s.args.contains(&"rm".to_string())), "nothing is removed");
-        assert!(steps.last().unwrap().args.last().unwrap().contains("find /from | wc -l"), "the copy is verified");
+        assert!(
+            all.contains(&"db-data:/from:ro".to_string()),
+            "the original is mounted read-only"
+        );
+        assert!(
+            !steps.iter().any(|s| s.args.contains(&"rm".to_string())),
+            "nothing is removed"
+        );
+        assert!(
+            steps
+                .last()
+                .unwrap()
+                .args
+                .last()
+                .unwrap()
+                .contains("find /from | wc -l"),
+            "the copy is verified"
+        );
     }
 
     #[test]
@@ -745,7 +920,10 @@ mod tests {
             classify(r#"{"device":"/var/lib/berth/mounts/a","o":"bind","type":"none"}"#),
             BackingKind::Mounted("/var/lib/berth/mounts/a".into())
         );
-        assert_eq!(classify(r#"{"type":"nfs","device":":/x","o":"addr=1.2.3.4"}"#), BackingKind::Other);
+        assert_eq!(
+            classify(r#"{"type":"nfs","device":":/x","o":"addr=1.2.3.4"}"#),
+            BackingKind::Other
+        );
         assert_eq!(classify("garbage"), BackingKind::Other);
     }
 
@@ -755,14 +933,23 @@ mod tests {
         let updated = fstab_with(original, "/v/a.img", "/m/a").unwrap();
         assert!(updated.starts_with(original));
         assert!(updated.ends_with("/v/a.img /m/a ext4 defaults,loop,nofail 0 0\n"));
-        assert_eq!(fstab_with(&updated, "/v/a.img", "/m/a"), None, "no duplicates");
+        assert_eq!(
+            fstab_with(&updated, "/v/a.img", "/m/a"),
+            None,
+            "no duplicates"
+        );
         assert!(fstab_with(&updated, "/v/b.img", "/m/b").is_some());
     }
 
     #[test]
     fn handles_an_empty_or_unterminated_fstab() {
-        assert_eq!(fstab_with("", "/v/a.img", "/m/a").unwrap(), "/v/a.img /m/a ext4 defaults,loop,nofail 0 0\n");
-        assert!(fstab_with("x", "/v/a.img", "/m/a").unwrap().starts_with("x\n"));
+        assert_eq!(
+            fstab_with("", "/v/a.img", "/m/a").unwrap(),
+            "/v/a.img /m/a ext4 defaults,loop,nofail 0 0\n"
+        );
+        assert!(fstab_with("x", "/v/a.img", "/m/a")
+            .unwrap()
+            .starts_with("x\n"));
     }
 
     #[test]
@@ -790,7 +977,11 @@ mod e2e {
     const DOCKER: &str = "docker";
 
     async fn sh(args: &[&str]) -> (bool, String) {
-        let output = Command::new(DOCKER).args(args).output().await.expect("docker runs");
+        let output = Command::new(DOCKER)
+            .args(args)
+            .output()
+            .await
+            .expect("docker runs");
         let text = format!(
             "{}{}",
             String::from_utf8_lossy(&output.stdout),
@@ -800,7 +991,17 @@ mod e2e {
     }
 
     async fn in_volume(name: &str, script: &str) -> (bool, String) {
-        sh(&["run", "--rm", "-v", &format!("{name}:/data"), HELPER_IMAGE, "sh", "-c", script]).await
+        sh(&[
+            "run",
+            "--rm",
+            "-v",
+            &format!("{name}:/data"),
+            HELPER_IMAGE,
+            "sh",
+            "-c",
+            script,
+        ])
+        .await
     }
 
     async fn cleanup(names: &[&str]) {
@@ -816,7 +1017,11 @@ mod e2e {
     }
 
     fn mount(name: &str, size_gb: Option<u64>) -> VolumeMount {
-        VolumeMount { name: name.into(), mount_path: "/data".into(), size_gb }
+        VolumeMount {
+            name: name.into(),
+            mount_path: "/data".into(),
+            size_gb,
+        }
     }
 
     #[tokio::test]
@@ -831,38 +1036,78 @@ mod e2e {
         let _ = sh(&["pull", "-q", HELPER_IMAGE]).await;
 
         println!("1. a new 1 GB volume is created and usable");
-        let mounted = manager.ensure(&mount("berth-e2e-a", Some(1))).await.expect("create");
+        let mounted = manager
+            .ensure(&mount("berth-e2e-a", Some(1)))
+            .await
+            .expect("create");
         assert_eq!(mounted, "berth-e2e-a");
-        let (ok, out) = in_volume("berth-e2e-a", "df -m /data | tail -1; ls -A /data | wc -l").await;
+        let (ok, out) =
+            in_volume("berth-e2e-a", "df -m /data | tail -1; ls -A /data | wc -l").await;
         assert!(ok, "{out}");
         println!("   df: {}", out.lines().next().unwrap_or(""));
-        assert!(out.lines().last().unwrap().trim() == "0", "lost+found must be gone so databases can initialise: {out}");
+        assert!(
+            out.lines().last().unwrap().trim() == "0",
+            "lost+found must be gone so databases can initialise: {out}"
+        );
 
         println!("2. the hard wall: writing 1.2 GB into a 1 GB volume fails");
-        let (_, out) = in_volume("berth-e2e-a", "dd if=/dev/zero of=/data/big bs=1M count=1200 2>&1; echo done").await;
-        assert!(out.contains("No space left on device"), "the write must hit the wall: {out}");
-        println!("   -> {}", out.lines().find(|l| l.contains("No space")).unwrap_or(""));
-        let _ = in_volume("berth-e2e-a", "rm -f /data/big; echo precious > /data/keep.txt; sync").await;
+        let (_, out) = in_volume(
+            "berth-e2e-a",
+            "dd if=/dev/zero of=/data/big bs=1M count=1200 2>&1; echo done",
+        )
+        .await;
+        assert!(
+            out.contains("No space left on device"),
+            "the write must hit the wall: {out}"
+        );
+        println!(
+            "   -> {}",
+            out.lines().find(|l| l.contains("No space")).unwrap_or("")
+        );
+        let _ = in_volume(
+            "berth-e2e-a",
+            "rm -f /data/big; echo precious > /data/keep.txt; sync",
+        )
+        .await;
 
         println!("3. growing to 2 GB keeps the data and gives the space");
-        manager.ensure(&mount("berth-e2e-a", Some(2))).await.expect("grow");
+        manager
+            .ensure(&mount("berth-e2e-a", Some(2)))
+            .await
+            .expect("grow");
         let (ok, out) = in_volume("berth-e2e-a", "cat /data/keep.txt; dd if=/dev/zero of=/data/big bs=1M count=1200 2>&1 | tail -1; rm -f /data/big").await;
         assert!(ok && out.contains("precious"), "{out}");
         assert!(!out.contains("No space"), "1.2 GB must now fit: {out}");
         println!("   -> data kept, 1.2 GB write succeeded");
 
         println!("4. shrinking back to 1 GB keeps the data");
-        manager.ensure(&mount("berth-e2e-a", Some(1))).await.expect("shrink");
+        manager
+            .ensure(&mount("berth-e2e-a", Some(1)))
+            .await
+            .expect("shrink");
         let (ok, out) = in_volume("berth-e2e-a", "cat /data/keep.txt; df -m /data | tail -1").await;
         assert!(ok && out.contains("precious"), "{out}");
         println!("   -> {}", out.lines().last().unwrap_or(""));
 
         println!("4b. usage is reported for the mounted volume");
-        let _ = in_volume("berth-e2e-a", "dd if=/dev/zero of=/data/fill bs=1M count=300 2>&1; sync").await;
+        let _ = in_volume(
+            "berth-e2e-a",
+            "dd if=/dev/zero of=/data/fill bs=1M count=300 2>&1; sync",
+        )
+        .await;
         let usage = read_usage(&data_root()).await;
-        let entry = usage.iter().find(|entry| entry.name == "berth-e2e-a").expect("volume is reported");
-        assert!(entry.total_mb > 800 && entry.total_mb <= 1024, "total reflects the 1 GB limit: {entry:?}");
-        assert!(entry.used_mb >= 300 && entry.used_mb < entry.total_mb, "usage includes the 300 MB written: {entry:?}");
+        let entry = usage
+            .iter()
+            .find(|entry| entry.name == "berth-e2e-a")
+            .expect("volume is reported");
+        assert!(
+            entry.total_mb > 800 && entry.total_mb <= 1024,
+            "total reflects the 1 GB limit: {entry:?}"
+        );
+        assert!(
+            entry.used_mb >= 300 && entry.used_mb < entry.total_mb,
+            "usage includes the 300 MB written: {entry:?}"
+        );
         let _ = in_volume("berth-e2e-a", "rm -f /data/fill; sync").await;
         println!("   -> {} of {} MB", entry.used_mb, entry.total_mb);
 
@@ -870,33 +1115,74 @@ mod e2e {
         let root = data_root();
         let mount_dir = mount_point(&root, "berth-e2e-a");
         let _ = Command::new("umount").arg(&mount_dir).output().await;
-        let (_, out) = in_volume("berth-e2e-a", "echo leak > /data/leak.txt 2>&1; echo exit=$?").await;
-        assert!(!out.contains("exit=0"), "writing to an unmounted mount point must fail: {out}");
+        let (_, out) = in_volume(
+            "berth-e2e-a",
+            "echo leak > /data/leak.txt 2>&1; echo exit=$?",
+        )
+        .await;
+        assert!(
+            !out.contains("exit=0"),
+            "writing to an unmounted mount point must fail: {out}"
+        );
         println!("   -> {}", out.trim().lines().last().unwrap_or(""));
-        manager.ensure(&mount("berth-e2e-a", Some(1))).await.expect("reattach");
+        manager
+            .ensure(&mount("berth-e2e-a", Some(1)))
+            .await
+            .expect("reattach");
         let (ok, out) = in_volume("berth-e2e-a", "cat /data/keep.txt").await;
-        assert!(ok && out.contains("precious"), "the data comes back when the mount does: {out}");
+        assert!(
+            ok && out.contains("precious"),
+            "the data comes back when the mount does: {out}"
+        );
 
         println!("6. a legacy unlimited volume is copied, the original kept as a backup");
         let _ = sh(&["volume", "create", "berth-e2e-legacy"]).await;
-        let (ok, out) = in_volume("berth-e2e-legacy", "mkdir -p /data/sub && echo one > /data/a.txt && echo two > /data/sub/b.txt").await;
+        let (ok, out) = in_volume(
+            "berth-e2e-legacy",
+            "mkdir -p /data/sub && echo one > /data/a.txt && echo two > /data/sub/b.txt",
+        )
+        .await;
         assert!(ok, "{out}");
-        let adopted = manager.ensure(&mount("berth-e2e-legacy", Some(1))).await.expect("adopt");
+        let adopted = manager
+            .ensure(&mount("berth-e2e-legacy", Some(1)))
+            .await
+            .expect("adopt");
         assert_eq!(adopted, "berth-e2e-legacy-sized");
-        let (ok, out) = in_volume("berth-e2e-legacy-sized", "cat /data/a.txt /data/sub/b.txt").await;
+        let (ok, out) =
+            in_volume("berth-e2e-legacy-sized", "cat /data/a.txt /data/sub/b.txt").await;
         assert!(ok && out.contains("one") && out.contains("two"), "{out}");
         let (ok, out) = in_volume("berth-e2e-legacy", "cat /data/a.txt").await;
-        assert!(ok && out.contains("one"), "the original must be untouched: {out}");
-        let again = manager.ensure(&mount("berth-e2e-legacy", Some(1))).await.expect("idempotent");
+        assert!(
+            ok && out.contains("one"),
+            "the original must be untouched: {out}"
+        );
+        let again = manager
+            .ensure(&mount("berth-e2e-legacy", Some(1)))
+            .await
+            .expect("idempotent");
         assert_eq!(again, "berth-e2e-legacy-sized");
         println!("   -> copied to {adopted}, original intact, second run is a no-op");
 
         println!("7. refuses to resize a volume that a running container uses");
-        let (ok, _) = sh(&["run", "-d", "--name", "berth-e2e-user", "-v", "berth-e2e-a:/data", HELPER_IMAGE, "sleep", "60"]).await;
+        let (ok, _) = sh(&[
+            "run",
+            "-d",
+            "--name",
+            "berth-e2e-user",
+            "-v",
+            "berth-e2e-a:/data",
+            HELPER_IMAGE,
+            "sleep",
+            "60",
+        ])
+        .await;
         assert!(ok);
         let result = manager.ensure(&mount("berth-e2e-a", Some(3))).await;
         let _ = sh(&["rm", "-f", "berth-e2e-user"]).await;
-        assert!(result.is_err(), "resizing under a running container must be refused");
+        assert!(
+            result.is_err(),
+            "resizing under a running container must be refused"
+        );
         println!("   -> refused: {}", result.unwrap_err());
 
         cleanup(&names).await;

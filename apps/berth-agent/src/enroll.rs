@@ -5,9 +5,7 @@ use futures_util::{SinkExt, StreamExt};
 use rcgen::{CertificateParams, DistinguishedName, DnType, KeyPair, PKCS_RSA_SHA256};
 use rsa::pkcs8::{EncodePrivateKey, LineEnding};
 use serde::{Deserialize, Serialize};
-use tokio_tungstenite::{
-    connect_async_tls_with_config, tungstenite::Message, Connector,
-};
+use tokio_tungstenite::{connect_async_tls_with_config, tungstenite::Message, Connector};
 
 use crate::config::AgentConfig;
 use crate::docker::AgentResult;
@@ -28,8 +26,7 @@ struct EnrollResponse {
 }
 
 pub fn is_enrolled(config: &AgentConfig) -> bool {
-    Path::new(&config.client_cert_path).exists()
-        && Path::new(&config.client_key_path).exists()
+    Path::new(&config.client_cert_path).exists() && Path::new(&config.client_key_path).exists()
 }
 
 pub async fn enroll(config: &AgentConfig) -> AgentResult<()> {
@@ -46,8 +43,7 @@ pub async fn enroll(config: &AgentConfig) -> AgentResult<()> {
 
     let connector = Connector::Rustls(tls::enrollment_config(&config.ca_cert_path)?);
     let url = format!("{}/enroll?bootstrap={}", base.trim_end_matches('/'), token);
-    let (mut socket, _) =
-        connect_async_tls_with_config(url, None, false, Some(connector)).await?;
+    let (mut socket, _) = connect_async_tls_with_config(url, None, false, Some(connector)).await?;
 
     let request = serde_json::to_string(&CsrRequest { csr: csr_pem })?;
     socket.send(Message::Text(request.into())).await?;
@@ -126,7 +122,10 @@ pub async fn prepare_renewal(config: &AgentConfig) -> AgentResult<String> {
     .await
     .map_err(|error| format!("key generation task failed: {error}"))??;
     let (key_pem, csr_pem) = generated;
-    write_secure(&pending_key_path(&config.client_key_path), key_pem.as_bytes())?;
+    write_secure(
+        &pending_key_path(&config.client_key_path),
+        key_pem.as_bytes(),
+    )?;
     Ok(csr_pem)
 }
 
