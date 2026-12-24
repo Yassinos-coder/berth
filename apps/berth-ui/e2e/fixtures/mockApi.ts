@@ -327,13 +327,14 @@ export const PUBLIC_STATUS = {
     { id: 'svc-db', name: 'Orders database', health: 'operational', uptime: history({ 40: 92 }) },
   ],
   incidents: [
-    { ...INCIDENT, services: ['Website'] },
+    { ...INCIDENT, services: ['Website'], serviceIds: ['svc-web'] },
     {
       id: 'inc0',
       title: 'Database maintenance',
       status: 'resolved',
       impact: 'maintenance',
       services: ['Orders database'],
+      serviceIds: ['svc-db'],
       createdAt: '2026-12-10T01:00:00Z',
       resolvedAt: '2026-12-10T01:30:00Z',
       updates: [update('u3', 'resolved', 'The upgrade finished and everything is back.', '2026-12-10T01:30:00Z')],

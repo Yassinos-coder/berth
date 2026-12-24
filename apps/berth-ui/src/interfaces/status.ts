@@ -28,6 +28,8 @@ export interface Incident extends IncidentBase {
 
 export interface PublicIncident extends IncidentBase {
   services: string[];
+  /** Null when the incident names no service, so it concerns all of them. */
+  serviceIds: string[] | null;
 }
 
 export interface PublicService {

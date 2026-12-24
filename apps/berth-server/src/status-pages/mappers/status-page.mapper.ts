@@ -40,6 +40,7 @@ export class StatusPageMapper {
   static toPublicIncident(incident: IncidentRecord, names: Map<string, string>): PublicIncidentDto {
     const { id, title, status, impact, createdAt, resolvedAt, updates, serviceIds } = this.toIncident(incident);
     const services = serviceIds.flatMap((serviceId) => names.get(serviceId) ?? []);
-    return { id, title, status, impact, services, createdAt, resolvedAt, updates };
+    const shown = serviceIds.length ? serviceIds.filter((serviceId) => names.has(serviceId)) : null;
+    return { id, title, status, impact, services, serviceIds: shown, createdAt, resolvedAt, updates };
   }
 }

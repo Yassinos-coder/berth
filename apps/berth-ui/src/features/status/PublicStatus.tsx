@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import type { PublicIncident, PublicStatusData } from '@/interfaces/status';
 
 const REFRESH_MS = 30_000;
+const LISTED_MS = 30 * 86_400_000;
 const SHELL = 'mx-auto w-full max-w-3xl px-4 sm:px-6';
 
 interface PublicStatusProps {
@@ -51,7 +52,10 @@ export function PublicStatus({ queryKey, load }: PublicStatusProps) {
   const page = query.data;
   const overall = OVERALL_HEALTH[page.overall];
   const open = page.incidents.filter((incident) => incident.status !== 'resolved');
-  const past = page.incidents.filter((incident) => incident.status === 'resolved');
+  // The bars look back 90 days; the list below only 30.
+  const past = page.incidents.filter(
+    (incident) => incident.resolvedAt && query.dataUpdatedAt - Date.parse(incident.resolvedAt) < LISTED_MS,
+  );
 
   return (
     <div className="bg-background min-h-screen pb-16">
@@ -88,7 +92,7 @@ export function PublicStatus({ queryKey, load }: PublicStatusProps) {
                       {SERVICE_HEALTH[service.health].label}
                     </span>
                   </div>
-                  <UptimeBars name={service.name} uptime={service.uptime} />
+                  <UptimeBars service={service} incidents={page.incidents} />
                 </li>
               ))}
             </ul>

@@ -69,6 +69,8 @@ export interface PublicIncidentDto {
   status: IncidentStatus;
   impact: IncidentImpact;
   services: string[];
+  /** Null when the incident names no service, so it concerns all of them. */
+  serviceIds: string[] | null;
   createdAt: string;
   resolvedAt: string | null;
   updates: IncidentUpdateDto[];

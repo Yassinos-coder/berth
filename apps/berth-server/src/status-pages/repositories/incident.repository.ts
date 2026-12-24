@@ -28,7 +28,7 @@ export class IncidentRepository {
       where: { statusPageId, OR: [{ resolved: false }, { resolvedAt: { gte: since } }] },
       include: WITH_TIMELINE,
       orderBy: { createdAt: 'desc' },
-      take: 50,
+      take: 200,
     });
   }
 

@@ -26,4 +26,6 @@ Post updates as you learn more. An update with the status **Resolved** closes th
 
 ## Uptime history
 
+Point at a day, tap it, or focus the bars and use the arrow keys to read it. A day is green with no incident, yellow for a minor incident or maintenance, red for a major or critical one. Measured downtime counts too: yellow below 100%, red below 99%.
+
 Each service on a published page is checked once a minute and the result is kept per day (UTC) for 90 days. History starts when the service is first added to a page. A redeploy does not count as downtime; a crashed, stopped or unhealthy service, or an offline server, does.

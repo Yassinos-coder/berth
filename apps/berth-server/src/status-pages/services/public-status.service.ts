@@ -8,8 +8,6 @@ import { ServiceHealthUtil } from '../utils/service-health.util';
 import { UptimeUtil } from '../utils/uptime.util';
 import type { PublicStatusDto } from '../interfaces';
 
-const INCIDENT_HISTORY_MS = 30 * 86_400_000;
-
 /** What anyone on the internet may read: no ids of pages or orgs, no internal service names that were renamed. */
 @Injectable()
 export class PublicStatusService {
@@ -34,7 +32,7 @@ export class PublicStatusService {
     const [services, rows, incidents] = await Promise.all([
       this.pages.services(page.orgId, page.serviceIds),
       this.uptime.history(page.serviceIds, UptimeUtil.firstDay(now)),
-      this.incidents.listPublic(page.id, new Date(now.getTime() - INCIDENT_HISTORY_MS)),
+      this.incidents.listPublic(page.id, UptimeUtil.firstDay(now)),
     ]);
     const names = StatusPageMapper.toDto(page).serviceNames;
     const byId = new Map(services.map((service) => [service.id, service]));

@@ -25,6 +25,7 @@
   --success-foreground: #FFFFFF;
   --warning: #9A4500;
   --warning-foreground: #FFFFFF;
+  --caution: #D99A06;
   --border: #CBDAE3;
   --input: #BACDD9;
   --ring: #855000;
@@ -60,6 +61,7 @@
   --success-foreground: #06231A;
   --warning: #F59E5B;
   --warning-foreground: #261203;
+  --caution: #F2C84B;
   --border: #223849;
   --input: #2B475C;
   --ring: #F2B54A;
@@ -99,6 +101,7 @@
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
+  --color-caution: var(--caution);
   --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
