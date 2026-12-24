@@ -105,6 +105,17 @@ test.describe('public status page', () => {
     await expect(page.getByRole('tooltip')).toBeHidden();
   });
 
+  test('wears the branded favicon and asks not to be indexed', async ({ page }) => {
+    await mockApi(page, { authenticated: false });
+    const favicon = 'data:image/png;base64,iVBORw0KGgo=';
+    await page.route('**/api/branding', (route) => route.fulfill({ json: { name: null, pageTitle: null, logo: null, favicon } }));
+    await page.goto('/status.html');
+
+    await expect(page.locator('link[rel="icon"]').first()).toHaveAttribute('href', favicon);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    await expect(page).toHaveTitle('Harbour status');
+  });
+
   test('the custom domain entry renders the page on its own', async ({ page }) => {
     const calls = await mockApi(page, { authenticated: false });
     await page.goto('/status.html');

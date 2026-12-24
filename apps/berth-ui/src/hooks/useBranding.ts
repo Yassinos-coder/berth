@@ -41,11 +41,18 @@ export function useSaveBranding() {
 export function useBrandingHead(): void {
   const { data } = useBranding();
   const title = data?.pageTitle || data?.name || DEFAULT_NAME;
-  const icon = data?.favicon || data?.logo;
 
   useEffect(() => {
     document.title = title;
   }, [title]);
+
+  useBrandingIcon();
+}
+
+/** The branded tab icon alone, for pages that have a title of their own. */
+export function useBrandingIcon(): void {
+  const { data } = useBranding();
+  const icon = data?.favicon || data?.logo;
 
   useEffect(() => {
     if (!icon) return;

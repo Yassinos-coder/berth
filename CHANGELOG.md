@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Status page: point at (or tap) a day in the uptime bars to see what happened, coloured green, yellow or red by how serious it was.
 
+### Fixed
+- The status page on a custom domain shows the favicon set in Branding.
+- The status page asks search engines not to index it.
+
 ## [0.32.0] - 2026-12-24
 
 ### Added

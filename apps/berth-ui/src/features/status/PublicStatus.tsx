@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { IncidentTimeline } from '@/features/status/IncidentTimeline';
 import { UptimeBars } from '@/features/status/UptimeBars';
 import { INCIDENT_IMPACT, OVERALL_HEALTH, SERVICE_HEALTH } from '@/features/status/statusLabels';
-import { useBranding } from '@/hooks/useBranding';
+import { useBranding, useBrandingIcon } from '@/hooks/useBranding';
 import { cn } from '@/lib/utils';
 import type { PublicIncident, PublicStatusData } from '@/interfaces/status';
 
@@ -20,6 +20,7 @@ interface PublicStatusProps {
 export function PublicStatus({ queryKey, load }: PublicStatusProps) {
   const query = useQuery({ queryKey, queryFn: load, refetchInterval: REFRESH_MS, retry: 1 });
   const logo = useBranding().data?.logo;
+  useBrandingIcon();
   const title = query.data?.title;
 
   useEffect(() => {
