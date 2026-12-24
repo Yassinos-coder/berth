@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.30.0] - 2026-12-24
+
+### Added
+- A ripple effect on the water behind the sign-in screens. Click the water to send rings across it. It stays still with reduced motion, and the form is not affected.
+
+### Changed
+- Updated the panel, UI, CLI and agent dependencies, including NestJS 12.7, helmet 9, ioredis 6.2 and rustls 0.23.49.
+
+### Fixed
+- The Variables tab no longer spills off the side on phones and small windows, and each variable's key and value now get their own full-width row on phones.
+- Domain descriptions on a service are no longer squeezed beside their buttons on narrow screens.
+
 ## [0.29.0] - 2026-12-24
 
 ### Added

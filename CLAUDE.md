@@ -104,7 +104,7 @@ Nest: Controller→Service→Repository→DB. Interfaces in `interfaces/` folder
 
 **Single sign-on (OIDC).** `sso/` module: one provider per organization, owner-configured. Code flow with PKCE, state and nonce (`openid-client`), third-party initiated login at `/sso/start?iss=`, back-channel logout, just-in-time accounts, role-claim mapping (never owner). The callback is a panel page that POSTs the query back, so cookies stay SameSite=strict. SSO sessions last 12 hours. HayatID (`apps/admin-api/src/sso`) is the first provider. No SAML or SCIM. Guide: `docs/guides/sso.md`.
 
-**UI identity ("Night harbour").** Tokens live in `apps/berth-ui/src/index.css` (dark is the default, light is its daylight version). Bricolage Grotesque for headings, IBM Plex Sans and Mono, all self-hosted: never load fonts or assets from a third party. `components/effects/WaterLines` is the one background effect (small own WebGL shader, one per screen). Pages are lazy-loaded; Motion is used through `LazyMotion strict`, so import `m` from `motion/react-m`, never `motion`.
+**UI identity ("Night harbour").** Tokens live in `apps/berth-ui/src/index.css` (dark is the default, light is its daylight version). Bricolage Grotesque for headings, IBM Plex Sans and Mono, all self-hosted: never load fonts or assets from a third party. `components/effects/WaterLines` is the one background effect (small own WebGL shader, one per screen). The sign-in screens wrap that water (never the form) in `components/canvasui/Ripple`, copied from Canvas UI (MIT + Commons Clause). Pages are lazy-loaded; Motion is used through `LazyMotion strict`, so import `m` from `motion/react-m`, never `motion`.
 
 Still stubbed: nothing user-facing from the original list.
 

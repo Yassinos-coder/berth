@@ -1,6 +1,6 @@
 {
   "name": "berth",
-  "version": "0.29.0",
+  "version": "0.30.0",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
   "packageManager": "bun@1.4.3",
@@ -28,9 +28,9 @@
     "type-check": "turbo run type-check"
   },
   "devDependencies": {
-    "turbo": "^2.11.11",
+    "turbo": "^2.11.17",
     "typescript": "^7.0.2",
-    "vue": "^3.5.45"
+    "vue": "^3.5.47"
   },
   "workspaces": [
     "apps/berth-server",

@@ -27,8 +27,8 @@ export function ServiceDomains({ service }: { service: Service }) {
     <div className="space-y-4">
       <Card>
         <CardContent className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-56 flex-1">
               <p className="font-medium">Public domains</p>
               <p className="text-muted-foreground text-sm">
                 Served over the internet with automatic HTTPS via the proxy.
@@ -54,8 +54,8 @@ export function ServiceDomains({ service }: { service: Service }) {
 
       <Card>
         <CardContent className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-56 flex-1">
               <p className="font-medium">Internal domains</p>
               <p className="text-muted-foreground text-sm">
                 Private hostnames on the <span className="font-mono">berth</span>{' '}

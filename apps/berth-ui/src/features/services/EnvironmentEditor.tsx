@@ -92,14 +92,14 @@ function Editor({ serviceId, initial }: { serviceId: string; initial: EnvVar[] }
   return (
     <Card>
       <CardContent className="space-y-4">
-        <div className="flex items-center justify-between">
-          <p className="text-muted-foreground text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-muted-foreground min-w-64 flex-1 text-sm">
             Passed to the container on the next deploy. Secrets are encrypted at
             rest. Reference another service on the same server with{' '}
             <code className="text-xs">{'${{service-name.VARIABLE}}'}</code>; HOST
             and PORT are available too.
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <CopyButton value={EnvText.serialize(rows, 'dotenv', true)} label="Copy .env" />
             <Button variant="outline" size="sm" onClick={() => setEditingText((value) => !value)} aria-pressed={editingText}>
               <Code2 className="size-4" aria-hidden="true" /> Edit as text
@@ -120,8 +120,8 @@ function Editor({ serviceId, initial }: { serviceId: string; initial: EnvVar[] }
           {rows.map((row, i) => {
             const label = row.key.trim() || `variable ${i + 1}`;
             return (
-              <div key={row.rowId} className="flex items-end gap-2">
-                <div className="flex-1 space-y-1.5">
+              <div key={row.rowId} className="flex flex-col gap-2 max-sm:border-b max-sm:pb-3 sm:flex-row sm:items-end">
+                <div className="space-y-1.5 sm:flex-1">
                   {i === 0 ? (
                     <span className="text-muted-foreground text-xs font-medium">
                       Key
@@ -139,7 +139,7 @@ function Editor({ serviceId, initial }: { serviceId: string; initial: EnvVar[] }
                     className="font-mono"
                   />
                 </div>
-                <div className="flex-1 space-y-1.5">
+                <div className="space-y-1.5 sm:flex-1">
                   {i === 0 ? (
                     <span className="text-muted-foreground text-xs font-medium">
                       Value
@@ -190,7 +190,7 @@ function Editor({ serviceId, initial }: { serviceId: string; initial: EnvVar[] }
                     ) : null}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 pb-2">
+                <div className="flex items-center justify-end gap-2 sm:pb-2">
                   <Switch
                     checked={row.isSecret}
                     onCheckedChange={(v) => update(row.rowId, { isSecret: v })}
@@ -214,7 +214,7 @@ function Editor({ serviceId, initial }: { serviceId: string; initial: EnvVar[] }
           })}
         </div>
 
-        <div className={editingText ? 'hidden' : 'flex items-center justify-between'}>
+        <div className={editingText ? 'hidden' : 'flex flex-wrap items-center justify-between gap-2'}>
           <Button variant="outline" size="sm" onClick={add}>
             <Plus className="size-4" aria-hidden="true" /> Add Variable
           </Button>

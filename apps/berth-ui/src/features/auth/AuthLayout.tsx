@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Ripple } from '@/components/canvasui/Ripple';
 import { WaterLines } from '@/components/effects/WaterLines';
 import { BrandMark } from '@/layout/BrandMark';
 import { cn } from '@/lib/utils';
@@ -18,7 +19,12 @@ export function AuthLayout({
 }) {
   return (
     <div className="bg-background relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-8">
-      <WaterLines />
+      {/* Only the water is inside the effect: the form stays ordinary HTML. */}
+      <Ripple className="inset-0" style={{ position: 'absolute' }}>
+        <div className="bg-background relative h-full">
+          <WaterLines className="pointer-events-none" />
+        </div>
+      </Ripple>
       <div
         className={cn(
           'bg-card page-enter relative w-full rounded-2xl border p-6 sm:p-8',
