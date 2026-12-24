@@ -69,7 +69,7 @@ export class PreviewsService {
         author: event.author,
       },
     });
-    await this.agents.reconcileForService(preview.id, true);
+    await this.agents.reconcileForService(preview.id);
   }
 
   private async create(

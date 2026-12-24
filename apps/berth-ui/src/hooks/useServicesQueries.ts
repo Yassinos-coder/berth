@@ -1,30 +1,35 @@
 import { useQuery } from '@tanstack/react-query';
 import { servicesService } from '@/services/servicesService';
 import { queryKeys } from '@/lib/queryClient';
+import { useLiveInterval, useWatchService } from '@/hooks/useLive';
 
 export function useServices() {
+  const refetchInterval = useLiveInterval(5000);
   return useQuery({
     queryKey: queryKeys.services,
     queryFn: () => servicesService.list(),
-    refetchInterval: 5000,
+    refetchInterval,
   });
 }
 
 export function useService(id: string) {
+  const refetchInterval = useLiveInterval(5000);
   return useQuery({
     queryKey: queryKeys.service(id),
     queryFn: () => servicesService.getById(id),
     enabled: Boolean(id),
-    refetchInterval: 5000,
+    refetchInterval,
   });
 }
 
 export function useServiceLogs(id: string) {
+  useWatchService(id);
+  const refetchInterval = useLiveInterval(2500);
   return useQuery({
     queryKey: queryKeys.serviceLogs(id),
     queryFn: () => servicesService.logs(id),
     enabled: Boolean(id),
-    refetchInterval: 2500,
+    refetchInterval,
   });
 }
 
@@ -38,11 +43,13 @@ export function useServiceMetricsHistory(id: string, range: string, enabled: boo
 }
 
 export function useServiceMetrics(id: string) {
+  useWatchService(id);
+  const refetchInterval = useLiveInterval(4000);
   return useQuery({
     queryKey: queryKeys.serviceMetrics(id),
     queryFn: () => servicesService.metrics(id),
     enabled: Boolean(id),
-    refetchInterval: 4000,
+    refetchInterval,
   });
 }
 

@@ -62,7 +62,7 @@ export class DeploymentsService {
     await this.repository.create({
       orgId: user.orgId,
       serviceId: deployment.serviceId,
-      status: DeploymentStatus.building,
+      status: DeploymentStatus.queued,
       trigger: DeploymentTrigger.rollback,
       branch: deployment.branch ?? undefined,
       commitSha: deployment.commitSha ?? undefined,

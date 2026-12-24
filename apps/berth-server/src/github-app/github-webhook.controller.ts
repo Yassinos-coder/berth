@@ -57,9 +57,12 @@ export class GithubWebhookController {
       }
       await this.prisma.service.update({ where: { id: service.id }, data: { specHash: body.after, rollbackCommitSha: null } });
       await this.prisma.deployment.create({ data: { ...deployment, status: DeploymentStatus.queued } });
-      await this.agents.reconcileForService(service.id, true);
     }));
-    for (const serverId of sync.serverIds) await this.agents.reconcileServer(serverId);
+    // One reconcile per server, after every new commit is recorded. No forced
+    // rebuild: the new commit already changes the spec, and forcing also throws
+    // away the build cache.
+    const pushed = services.filter((service) => !sync.failed.has(service.id)).map((service) => service.serverId);
+    for (const serverId of new Set([...sync.serverIds, ...pushed])) await this.agents.reconcileServer(serverId);
     return { ok: true, deployments: services.length, created: sync.created.length, configFailures: sync.failed.size };
   }
 }

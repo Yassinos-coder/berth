@@ -1,4 +1,5 @@
 import { Outlet } from 'react-router-dom';
+import { useLiveUpdates } from '@/hooks/useLive';
 import { Sidebar } from '@/layout/Sidebar';
 import { Topbar } from '@/layout/Topbar';
 import { Footer } from '@/layout/Footer';
@@ -7,6 +8,7 @@ import { useBrowserNotifier } from '@/features/browser-notifications/hooks/useBr
 import { CommandPalette } from '@/features/command-palette/components/CommandPalette';
 
 export function AppShell() {
+  useLiveUpdates();
   useBrowserNotifier();
   return (
     <div className="bg-background flex min-h-screen">

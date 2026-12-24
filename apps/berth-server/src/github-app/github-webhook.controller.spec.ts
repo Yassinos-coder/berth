@@ -8,7 +8,7 @@ const SHA = 'd'.repeat(40);
 function build(sync: { failed?: Map<string, string>; created?: string[]; serverIds?: string[] } = {}) {
   const prisma = {
     service: {
-      findMany: vi.fn().mockResolvedValue([{ id: 'svc-1', configStack: null, autoDeploy: true, watchPaths: [] }]),
+      findMany: vi.fn().mockResolvedValue([{ id: 'svc-1', serverId: 'srv-1', configStack: null, autoDeploy: true, watchPaths: [] }]),
       update: vi.fn().mockResolvedValue({}),
     },
     deployment: { create: vi.fn().mockResolvedValue({}) },
@@ -52,6 +52,20 @@ function push(commits?: Array<{ modified: string[] }>) {
 }
 
 describe('GithubWebhookController push', () => {
+  it('reconciles a server once for a push that deploys several of its services, without forcing rebuilds', async () => {
+    const { controller, prisma, agents } = build();
+    prisma.service.findMany.mockResolvedValue(
+      ['api', 'web'].map((id) => ({ id, serverId: 'srv-1', configStack: null, autoDeploy: true, watchPaths: [] })),
+    );
+    const { request, signature } = push();
+
+    await controller.receive(request, signature, 'push');
+
+    expect(prisma.service.update).toHaveBeenCalledTimes(2);
+    expect(agents.reconcileServer).toHaveBeenCalledTimes(1);
+    expect(agents.reconcileForService).not.toHaveBeenCalled();
+  });
+
   it('records the pushed commit on a new deployment without touching the container state', async () => {
     const { controller, prisma, agents } = build();
     const { request, signature } = push();
@@ -65,7 +79,7 @@ describe('GithubWebhookController push', () => {
     expect(prisma.deployment.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ commitSha: SHA, commitMessage: 'Ship it', branch: 'production' }),
     });
-    expect(agents.reconcileForService).toHaveBeenCalledWith('svc-1', true);
+    expect(agents.reconcileServer).toHaveBeenCalledWith('srv-1');
   });
 
   it('reads berth.json at the pushed commit before deploying', async () => {
@@ -115,14 +129,14 @@ describe('GithubWebhookController push', () => {
   it('skips a service when the push changes none of its watched paths, and deploys one that does', async () => {
     const { controller, prisma, agents } = build();
     prisma.service.findMany.mockResolvedValue([
-      { id: 'db', configStack: null, autoDeploy: true, watchPaths: ['infra/postgres/'] },
-      { id: 'api', configStack: null, autoDeploy: true, watchPaths: ['apps/server/'] },
+      { id: 'db', serverId: 'srv-2', configStack: null, autoDeploy: true, watchPaths: ['infra/postgres/'] },
+      { id: 'api', serverId: 'srv-1', configStack: null, autoDeploy: true, watchPaths: ['apps/server/'] },
     ]);
     const { request, signature } = push([{ modified: ['apps/server/src/main.ts'] }]);
 
     await controller.receive(request, signature, 'push');
 
-    expect(agents.reconcileForService).toHaveBeenCalledTimes(1);
-    expect(agents.reconcileForService).toHaveBeenCalledWith('api', true);
+    expect(agents.reconcileServer).toHaveBeenCalledTimes(1);
+    expect(agents.reconcileServer).toHaveBeenCalledWith('srv-1');
   });
 });

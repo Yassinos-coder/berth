@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.0] - 2026-12-24
+
+### Added
+
+- The dashboard updates live over a WebSocket (`/api/live`): deployment and service status, servers, backups, activity and team changes are announced as they are written, and log lines and CPU/memory readings stream to the page watching a service. Polling remains only as a fallback while the socket is down. A database migration adds the change notifications.
+- The agent empties Docker's build cache every night at the server's local midnight, after any running build has finished. The first build of each service afterwards takes longer.
+- `BERTH_MAX_PARALLEL_BUILDS` on the agent limits how many images build at once (default: one per CPU core).
+
+### Changed
+
+- Different services now build and deploy at the same time, and each reports as soon as it finishes. Only a second deployment of the same service waits, and only its newest commit runs next.
+- A push builds once and keeps the build cache. It no longer also forces a no-cache rebuild of every pushed service.
+- A deployment stays "Queued" until the agent starts it, then shows "Building".
+
+### Fixed
+
+- Finished builds no longer show "Queued" until every other build on the server is done.
+- The Deployments page refreshes by itself.
+- `berth shell` accepts the API token from `berth login`.
+
+### Security
+
+- A viewer could open a terminal inside a container. The terminal now needs the deployer role or higher.
+- The terminal did not check which site opened it, so a page on a sibling subdomain or another port of the panel's host could use a signed-in visitor's cookie. Sockets now accept only the panel's own origin.
+- A malformed terminal address or cookie could crash the panel without signing in.
+- Sockets on unknown paths were never closed.
+- Open terminals and live connections close when the session is revoked or the member is removed.
+
 ## [0.27.0] - 2026-12-22
 
 ### Added

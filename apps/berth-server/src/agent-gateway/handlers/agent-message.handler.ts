@@ -21,6 +21,7 @@ import { AutoRollbackService } from '../rollback/auto-rollback.service';
 import { VolumeUsageService } from '../volumes/volume-usage.service';
 import { EdgeTrafficService } from '../../metrics/services/edge-traffic.service';
 import { PendingDeployment } from './pending-deployment.util';
+import { BuildMarker } from '../buffers/build-marker.util';
 
 @Injectable()
 export class AgentMessageHandler {
@@ -67,6 +68,7 @@ export class AgentMessageHandler {
           stream: 'build',
           line: message.logChunk,
         });
+        if (BuildMarker.isStart(message.logChunk)) await this.markBuilding(message.serviceId);
         return;
       case 'Metrics':
         this.telemetry.appendMetric(message.serviceId, {
@@ -314,6 +316,13 @@ export class AgentMessageHandler {
         );
       }
     }
+  }
+
+  private async markBuilding(serviceId: string): Promise<void> {
+    await this.prisma.deployment.updateMany({
+      where: { serviceId, status: DeploymentStatus.queued },
+      data: { status: DeploymentStatus.building },
+    });
   }
 
   // A reconcile builds the newest commit only, so a deployment queued for an

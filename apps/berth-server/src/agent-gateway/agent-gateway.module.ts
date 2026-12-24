@@ -21,8 +21,10 @@ import { BrowserExecGateway } from './gateway/browser-exec-gateway.service';
 import { SourceIntegrationsModule } from '../source-integrations/source-integrations.module';
 import { MetricsModule } from '../metrics/metrics.module';
 
+import { LiveModule } from '../live/live.module';
+
 @Module({
-  imports: [PkiModule, forwardRef(() => GithubAppModule), AuthModule, ActivityModule, NotificationsModule, SourceIntegrationsModule, MetricsModule],
+  imports: [PkiModule, forwardRef(() => GithubAppModule), AuthModule, ActivityModule, NotificationsModule, SourceIntegrationsModule, MetricsModule, LiveModule],
   providers: [
     EnrollmentService,
     CertificateRenewalService,

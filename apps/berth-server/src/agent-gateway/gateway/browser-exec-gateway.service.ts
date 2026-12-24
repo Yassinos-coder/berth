@@ -1,25 +1,30 @@
 import { Injectable, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
-import { JwtService } from '@nestjs/jwt';
+import { Role } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
+import type { Duplex } from 'node:stream';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
-import type { JwtPayload } from '../../common/interfaces';
 import { PrismaService } from '../../prisma/prisma.service';
-import { SessionRepository } from '../../auth/repositories/session.repository';
+import { SocketAuthService } from '../../live/services/socket-auth.service';
+import { SocketCredentialValidator } from '../../live/validators/socket-credential.validator';
+import { SocketOriginValidator } from '../../live/validators/socket-origin.validator';
+import type { SocketIdentity } from '../../live/interfaces';
 import { ExecSessionService } from '../exec/exec-session.service';
+import { ExecRequestValidator } from '../validators/exec-request.validator';
+
+const REVALIDATE_MS = 30_000;
 
 @Injectable()
 export class BrowserExecGateway implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
-  private upgradeHandler?: (request: IncomingMessage, socket: any, head: Buffer) => void;
+  private upgradeHandler?: (request: IncomingMessage, socket: Duplex, head: Buffer) => void;
 
   constructor(
     private readonly adapter: HttpAdapterHost,
-    private readonly jwt: JwtService,
     private readonly config: ConfigService,
-    private readonly sessions: SessionRepository,
+    private readonly auth: SocketAuthService,
     private readonly prisma: PrismaService,
     private readonly exec: ExecSessionService,
   ) {}
@@ -27,9 +32,12 @@ export class BrowserExecGateway implements OnApplicationBootstrap, OnApplication
   onApplicationBootstrap(): void {
     const server = this.adapter.httpAdapter.getHttpServer();
     this.upgradeHandler = (request, socket, head) => {
-      const match = new URL(request.url ?? '/', 'http://localhost').pathname.match(/^\/api\/services\/([^/]+)\/exec$/);
-      if (!match) return;
-      this.wss.handleUpgrade(request, socket, head, (ws) => void this.connect(ws, request, decodeURIComponent(match[1])));
+      const serviceId = ExecRequestValidator.serviceId(request.url);
+      if (!serviceId) return;
+      socket.on('error', () => socket.destroy());
+      this.wss.handleUpgrade(request, socket, head, (ws) => {
+        void this.connect(ws, request, serviceId).catch(() => ws.close(1011, 'terminal failed'));
+      });
     };
     server.on('upgrade', this.upgradeHandler);
   }
@@ -41,16 +49,28 @@ export class BrowserExecGateway implements OnApplicationBootstrap, OnApplication
   }
 
   private async connect(ws: WebSocket, request: IncomingMessage, serviceId: string): Promise<void> {
-    const payload = await this.authenticate(request);
-    if (!payload) return ws.close(1008, 'unauthorized');
-    const service = await this.prisma.service.findFirst({ where: { id: serviceId, orgId: payload.orgId }, select: { serverId: true } });
+    const identity = await this.authenticate(request);
+    if (!identity) return ws.close(1008, 'unauthorized');
+    // A shell changes things, so it needs more than the read access a viewer has.
+    if (identity.role === Role.viewer) return ws.close(1008, 'your role cannot open a terminal');
+    const service = await this.prisma.service.findFirst({ where: { id: serviceId, orgId: identity.orgId }, select: { serverId: true } });
     if (!service) return ws.close(1008, 'service not found');
 
     const sessionId = randomUUID();
     if (!this.exec.start(sessionId, ws, service.serverId, `berth-${serviceId}`)) return ws.close(1013, 'agent offline');
+    const revalidate = setInterval(() => void this.revalidate(ws, identity), REVALIDATE_MS);
+    const stop = () => {
+      clearInterval(revalidate);
+      this.exec.stop(sessionId);
+    };
     ws.on('message', (raw: RawData) => this.onMessage(sessionId, raw));
-    ws.once('close', () => this.exec.stop(sessionId));
-    ws.once('error', () => this.exec.stop(sessionId));
+    ws.once('close', stop);
+    ws.once('error', stop);
+  }
+
+  private async revalidate(ws: WebSocket, identity: SocketIdentity): Promise<void> {
+    const current = await this.auth.current(identity).catch(() => identity);
+    if (!current || current.role === Role.viewer) ws.close(1008, 'signed out');
   }
 
   private onMessage(sessionId: string, raw: RawData): void {
@@ -70,22 +90,11 @@ export class BrowserExecGateway implements OnApplicationBootstrap, OnApplication
     } catch { /* Invalid browser frames are ignored. */ }
   }
 
-  private async authenticate(request: IncomingMessage): Promise<JwtPayload | null> {
-    const cookie = request.headers.cookie?.split(';').map((part) => part.trim()).find((part) => part.startsWith('berth_session='));
-    const protocol = request.headers['sec-websocket-protocol']
-      ?.split(',')
-      .map((value) => value.trim())
-      .find((value) => value.startsWith('berth.token.'));
-    const protocolToken = protocol
-      ? Buffer.from(protocol.slice('berth.token.'.length), 'base64url').toString('utf8')
-      : '';
-    const token = cookie ? decodeURIComponent(cookie.slice('berth_session='.length)) : protocolToken;
-    if (!token) return null;
-    try {
-      const payload = await this.jwt.verifyAsync<JwtPayload>(token, { secret: this.config.get<string>('jwtSecret') });
-      if (!payload.sid) return null;
-      const session = await this.sessions.findById(payload.sid);
-      return session?.userId === payload.sub && session.orgId === payload.orgId ? payload : null;
-    } catch { return null; }
+  /** A browser sends the cookie and must come from the panel; the CLI sends its token itself. */
+  private async authenticate(request: IncomingMessage): Promise<SocketIdentity | null> {
+    const cookie = SocketCredentialValidator.cookie(request.headers);
+    if (!cookie) return this.auth.authenticateCli(SocketCredentialValidator.protocol(request.headers));
+    if (!SocketOriginValidator.allowed(request.headers, this.config.get<string>('corsOrigin') ?? '')) return null;
+    return this.auth.authenticate(cookie);
   }
 }

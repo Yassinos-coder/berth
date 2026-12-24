@@ -12,6 +12,12 @@ describe('PendingDeployment.pick', () => {
     expect(PendingDeployment.pick([pushed, earlier], OLD)).toBe(earlier);
   });
 
+  it('settles the build in progress, not a redeploy waiting behind it', () => {
+    const waiting = { id: 'redeploy', commitSha: OLD, status: 'queued' };
+    const building = { id: 'push', commitSha: OLD, status: 'building' };
+    expect(PendingDeployment.pick([waiting, building], OLD)).toBe(building);
+  });
+
   it('settles nothing when no row asked for that commit', () => {
     expect(PendingDeployment.pick([pushed], OLD)).toBeUndefined();
   });

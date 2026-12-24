@@ -3,23 +3,32 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { deploymentsService } from '@/services/deploymentsService';
 import { queryKeys } from '@/lib/queryClient';
 import { notify } from '@/lib/toast';
+import { useLiveInterval } from '@/hooks/useLive';
 
 export function useDeployments() {
+  const busyInterval = useLiveInterval(3000);
+  const idleInterval = useLiveInterval(10_000);
   return useQuery({
     queryKey: queryKeys.deployments,
     queryFn: () => deploymentsService.list(),
+    refetchInterval: (query) => (hasInFlight(query.state.data) ? busyInterval : idleInterval),
   });
 }
 
 const IN_FLIGHT: DeploymentStatus[] = ['queued', 'building', 'deploying'];
 
+function hasInFlight(deployments?: { status: DeploymentStatus }[]) {
+  return deployments?.some((deployment) => IN_FLIGHT.includes(deployment.status)) ?? false;
+}
+
 export function useServiceDeployments(serviceId: string) {
+  const busyInterval = useLiveInterval(3000);
+  const idleInterval = useLiveInterval(10_000);
   return useQuery({
     queryKey: queryKeys.serviceDeployments(serviceId),
     queryFn: () => deploymentsService.listForService(serviceId),
     enabled: Boolean(serviceId),
-    refetchInterval: (query) =>
-      query.state.data?.some((deployment) => IN_FLIGHT.includes(deployment.status)) ? 3000 : false,
+    refetchInterval: (query) => (hasInFlight(query.state.data) ? busyInterval : idleInterval),
   });
 }
 

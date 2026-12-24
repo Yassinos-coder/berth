@@ -2,6 +2,7 @@
 
 mod backup;
 mod build_engine;
+mod cache_cleanup;
 mod config;
 mod crash_watch;
 mod docker;
@@ -9,9 +10,11 @@ mod edge_stats;
 mod enroll;
 mod exec;
 mod host;
+mod lanes;
 mod panel;
 mod protocol;
 mod railpack;
+mod reconcile_queue;
 mod sftpgo;
 mod telemetry;
 mod tls;
@@ -22,6 +25,7 @@ use config::AgentConfig;
 use docker::{AgentResult, DockerReconciler};
 use host::collect_server_specs;
 use protocol::{AgentToPanel, PanelToAgent, ProxyRoute, ServiceSpec};
+use reconcile_queue::ReconcileQueue;
 
 #[tokio::main]
 async fn main() -> AgentResult<()> {
@@ -40,19 +44,16 @@ async fn main() -> AgentResult<()> {
             };
 
             let (desired, proxies) = load_desired_state(path).await?;
-            let reconciler = DockerReconciler::new(config.docker_bin);
-            let outcome = reconciler.reconcile(&desired, &proxies, None, &[], None).await?;
-            let revisions = desired
-                .iter()
-                .filter_map(|spec| spec.revision().map(|revision| (spec.id.clone(), revision)))
-                .collect();
-            let result = AgentToPanel::ReconcileResult {
-                applied: outcome.applied,
-                failed: outcome.failed,
-                revisions,
-            };
+            let (events_tx, mut events) = tokio::sync::mpsc::unbounded_channel();
+            let queue = ReconcileQueue::new(DockerReconciler::new(config.docker_bin), events_tx);
+            queue.submit(desired, proxies, None, Vec::new()).await;
+            queue.idle().await;
 
-            println!("{}", serde_json::to_string_pretty(&result)?);
+            while let Ok(event) = events.try_recv() {
+                if matches!(event, AgentToPanel::ReconcileResult { .. }) {
+                    println!("{}", serde_json::to_string_pretty(&event)?);
+                }
+            }
             Ok(())
         }
         Some("help") | Some("--help") | Some("-h") => {

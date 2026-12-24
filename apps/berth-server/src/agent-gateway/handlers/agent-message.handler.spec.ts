@@ -3,6 +3,7 @@ import { DeploymentStatus } from '@prisma/client';
 import { AgentMessageHandler } from './agent-message.handler';
 
 function build(options: { service?: object | null; deployment?: object | null; pending?: object[] } = {}) {
+  const telemetry = { appendLog: vi.fn() };
   const prisma = {
     service: {
       findFirst: vi.fn().mockResolvedValue(
@@ -27,7 +28,7 @@ function build(options: { service?: object | null; deployment?: object | null; p
   const edgeTraffic = { record: vi.fn().mockResolvedValue(undefined) };
   const handler = new AgentMessageHandler(
     prisma as never,
-    {} as never,
+    telemetry as never,
     {} as never,
     {} as never,
     {} as never,
@@ -142,6 +143,23 @@ describe('AgentMessageHandler ReconcileResult', () => {
       DeploymentStatus.building,
       DeploymentStatus.deploying,
     ]);
+  });
+});
+
+describe('AgentMessageHandler BuildProgress', () => {
+  it('moves a queued deployment to building when the agent starts it', async () => {
+    const { handler, prisma } = build();
+    await handler.handle('srv', { type: 'BuildProgress', serviceId: 'svc1', stage: 'build', logChunk: '==> Build started' });
+    expect(prisma.deployment.updateMany).toHaveBeenCalledWith({
+      where: { serviceId: 'svc1', status: DeploymentStatus.queued },
+      data: { status: DeploymentStatus.building },
+    });
+  });
+
+  it('leaves it queued while the agent waits for a build slot', async () => {
+    const { handler, prisma } = build();
+    await handler.handle('srv', { type: 'BuildProgress', serviceId: 'svc1', stage: 'build', logChunk: '==> Waiting for a free build slot' });
+    expect(prisma.deployment.updateMany).not.toHaveBeenCalled();
   });
 });
 

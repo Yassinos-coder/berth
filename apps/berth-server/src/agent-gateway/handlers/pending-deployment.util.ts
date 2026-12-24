@@ -1,5 +1,6 @@
 interface PendingRow {
   commitSha: string | null;
+  status?: string;
 }
 
 /** Picks which unfinished deployment a reconcile report settles. */
@@ -13,6 +14,8 @@ export class PendingDeployment {
   static pick<T extends PendingRow>(pending: T[], revision?: string): T | undefined {
     if (!revision) return pending[0];
     return (
+      // A redeploy of the commit being built waits its turn behind that build.
+      pending.find((row) => row.commitSha === revision && row.status === 'building') ??
       pending.find((row) => row.commitSha === revision) ??
       pending.find((row) => row.commitSha === null)
     );

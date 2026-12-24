@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { LiveHub } from '../../live/services/live-hub.service';
 import type { LogLine, MetricPeak, MetricPoint } from '../../services/interfaces';
 
 const MAX_LOGS = 500;
@@ -16,15 +17,19 @@ export class TelemetryBuffer {
   private readonly metrics = new Map<string, MetricPoint[]>();
   private readonly dailyPeaks = new Map<string, Map<number, MetricPeak>>();
 
+  constructor(@Optional() private readonly live?: LiveHub) {}
+
   appendLog(serviceId: string, line: LogLine): void {
     if (line.stream === 'build') {
       this.appendBuildLog(serviceId, line);
+      this.live?.log(serviceId, line);
       return;
     }
     const bucket = this.logs.get(serviceId) ?? [];
     bucket.push(line);
     if (bucket.length > MAX_LOGS) bucket.splice(0, bucket.length - MAX_LOGS);
     this.logs.set(serviceId, bucket);
+    this.live?.log(serviceId, line);
   }
 
   appendMetric(serviceId: string, point: MetricPoint): void {
@@ -34,6 +39,7 @@ export class TelemetryBuffer {
       bucket.splice(0, bucket.length - MAX_METRICS);
     this.metrics.set(serviceId, bucket);
     this.recordPeak(serviceId, point);
+    this.live?.metric(serviceId, point);
   }
 
   getLogs(serviceId: string): LogLine[] {
@@ -66,6 +72,7 @@ export class TelemetryBuffer {
    */
   clearRuntimeLogs(serviceId: string): void {
     this.logs.delete(serviceId);
+    this.live?.logsReset(serviceId);
   }
 
   clear(serviceId: string): void {
@@ -82,6 +89,7 @@ export class TelemetryBuffer {
     if (bucket.length > MAX_BUILD_LOGS)
       bucket.splice(0, bucket.length - MAX_BUILD_LOGS);
     this.buildLogs.set(serviceId, bucket);
+    if (startsNewBuild) this.live?.logsReset(serviceId);
   }
 
   private recordPeak(serviceId: string, point: MetricPoint): void {

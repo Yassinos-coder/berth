@@ -51,7 +51,7 @@ export class AutoRollbackService {
       data: {
         orgId: service.orgId,
         serviceId,
-        status: DeploymentStatus.building,
+        status: DeploymentStatus.queued,
         trigger: DeploymentTrigger.rollback,
         branch: target.branch ?? undefined,
         commitSha: target.commitSha,

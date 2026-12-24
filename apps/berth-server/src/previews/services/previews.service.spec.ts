@@ -78,7 +78,7 @@ describe('PreviewsService', () => {
     expect(prisma.proxyHost.create).toHaveBeenCalledTimes(1);
     expect(prisma.proxyHost.create.mock.calls[0][0].data.domain).toBe('pr-5.app.example.com');
     expect(prisma.deployment.create).toHaveBeenCalledTimes(1);
-    expect(agents.reconcileForService).toHaveBeenCalledWith('prev1', true);
+    expect(agents.reconcileForService).toHaveBeenCalledWith('prev1');
   });
 
   it('redeploys the existing preview on synchronize instead of creating another', async () => {
@@ -86,7 +86,7 @@ describe('PreviewsService', () => {
     await service.handle('o1', event('synchronize'));
     expect(prisma.service.create).not.toHaveBeenCalled();
     expect(prisma.service.update.mock.calls[0][0].data).toMatchObject({ specHash: 'sha1', branch: 'feat' });
-    expect(agents.reconcileForService).toHaveBeenCalledWith('prev1', true);
+    expect(agents.reconcileForService).toHaveBeenCalledWith('prev1');
   });
 
   it('places previews in the organization preview environment when one exists', async () => {

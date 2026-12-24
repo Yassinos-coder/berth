@@ -1,14 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { backupsService } from '@/services/backupsService';
 import { notify } from '@/lib/toast';
+import { useLiveInterval } from '@/hooks/useLive';
 
 const backupsKey = (serviceId: string) => ['backups', serviceId];
 
 export function useBackups(serviceId: string) {
+  const refetchInterval = useLiveInterval(5000);
   return useQuery({
     queryKey: backupsKey(serviceId),
     queryFn: () => backupsService.list(serviceId),
-    refetchInterval: 5000,
+    refetchInterval,
   });
 }
 

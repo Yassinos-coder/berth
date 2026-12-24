@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { deploymentsService } from '@/services/deploymentsService';
 import { queryKeys } from '@/lib/queryClient';
 import { useServices } from '@/hooks/useServicesQueries';
+import { useLiveInterval } from '@/hooks/useLive';
 import { BrowserNotifications } from '@/features/browser-notifications/browserNotifications';
 import {
   NotificationEvents,
@@ -13,11 +14,12 @@ const POLL_MS = 8000;
 
 export function useBrowserNotifier() {
   const active = BrowserNotifications.enabled();
+  const interval = useLiveInterval(POLL_MS);
   const deployments = useQuery({
     queryKey: queryKeys.deployments,
     queryFn: () => deploymentsService.list(),
     enabled: active,
-    refetchInterval: active ? POLL_MS : false,
+    refetchInterval: active ? interval : false,
   });
   const services = useServices();
   const previous = useRef<NotifierSnapshot | null>(null);

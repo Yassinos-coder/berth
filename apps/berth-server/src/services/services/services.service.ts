@@ -523,7 +523,7 @@ export class ServicesService {
       await this.deployments.create({
         orgId: user.orgId,
         serviceId: id,
-        status: DeploymentStatus.building,
+        status: DeploymentStatus.queued,
         trigger: DeploymentTrigger.redeploy,
         branch: service.sourceKind === SourceKind.git ? (service.branch ?? undefined) : undefined,
         commitSha: head?.sha,

@@ -1,28 +1,28 @@
 use std::time::Duration;
 
-use futures_util::stream::{SplitSink, SplitStream};
+use futures_util::stream::SplitSink;
 use futures_util::{SinkExt, StreamExt};
 use tokio::net::TcpStream;
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 use tokio_tungstenite::{
-    connect_async_tls_with_config, tungstenite::Message, Connector, MaybeTlsStream,
-    WebSocketStream,
+    connect_async_tls_with_config, tungstenite::Message, Connector, MaybeTlsStream, WebSocketStream,
 };
 
 use crate::backup;
+use crate::cache_cleanup;
 use crate::config::AgentConfig;
-use crate::docker::{redact_credentials, AgentResult, DockerReconciler};
+use crate::docker::{AgentResult, DockerReconciler};
 use crate::enroll;
 use crate::exec::ExecManager;
 use crate::host::collect_server_specs;
-use crate::protocol::{AgentToPanel, FailedApply, PanelToAgent, ServiceState};
+use crate::protocol::{AgentToPanel, PanelToAgent};
+use crate::reconcile_queue::ReconcileQueue;
 use crate::telemetry::Telemetry;
 use crate::tls;
 
 type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 type WsSink = SplitSink<Socket, Message>;
-type WsStream = SplitStream<Socket>;
 
 const MAX_MESSAGE_BYTES: usize = 1 << 20;
 const INITIAL_BACKOFF: Duration = Duration::from_secs(1);
@@ -37,6 +37,11 @@ pub async fn run(config: AgentConfig) -> AgentResult<()> {
         .ok_or("BERTH_PANEL_URL is required for `berth-agent run`")?;
 
     let reconciler = DockerReconciler::new(config.docker_bin.clone());
+    // Both outlive a panel connection: a build keeps running through a
+    // reconnect and its result is delivered afterwards.
+    let (events_tx, mut events) = mpsc::unbounded_channel::<AgentToPanel>();
+    let queue = ReconcileQueue::new(reconciler.clone(), events_tx.clone());
+    cache_cleanup::start(reconciler.clone());
     let shutdown = shutdown_signal();
     tokio::pin!(shutdown);
     let mut backoff = INITIAL_BACKOFF;
@@ -47,7 +52,7 @@ pub async fn run(config: AgentConfig) -> AgentResult<()> {
                 eprintln!("[berth-agent] shutdown signal received");
                 return Ok(());
             }
-            result = session_cycle(&base, &config, &reconciler) => {
+            result = session_cycle(&base, &config, &reconciler, &queue, &events_tx, &mut events) => {
                 match result {
                     Ok(()) => backoff = INITIAL_BACKOFF,
                     Err(error) => eprintln!("[berth-agent] session ended: {error}"),
@@ -68,19 +73,25 @@ async fn session_cycle(
     base: &str,
     config: &AgentConfig,
     reconciler: &DockerReconciler,
+    queue: &ReconcileQueue,
+    events_tx: &mpsc::UnboundedSender<AgentToPanel>,
+    events: &mut mpsc::UnboundedReceiver<AgentToPanel>,
 ) -> AgentResult<()> {
     if !enroll::is_enrolled(config) {
         eprintln!("[berth-agent] no client certificate — enrolling with the panel");
         enroll::enroll(config).await?;
         eprintln!("[berth-agent] enrolled successfully");
     }
-    connect_and_serve(base, config, reconciler).await
+    connect_and_serve(base, config, reconciler, queue, events_tx, events).await
 }
 
 async fn connect_and_serve(
     base: &str,
     config: &AgentConfig,
     reconciler: &DockerReconciler,
+    queue: &ReconcileQueue,
+    events_tx: &mpsc::UnboundedSender<AgentToPanel>,
+    events: &mut mpsc::UnboundedReceiver<AgentToPanel>,
 ) -> AgentResult<()> {
     let connector = Connector::Rustls(tls::mtls_config(
         &config.ca_cert_path,
@@ -141,24 +152,18 @@ async fn connect_and_serve(
                         continue;
                     }
                 };
-                let mut queue = vec![inbound];
-                while !queue.is_empty() {
-                    let next = queue.remove(0);
-                    if let Err(error) = handle_message(
-                        next,
-                        config,
-                        reconciler,
-                        &mut sink,
-                        &mut stream,
-                        &mut rx,
-                        &mut queue,
-                        &telemetry,
-                        &exec_manager,
-                    )
-                    .await
-                    {
-                        eprintln!("[berth-agent] handler error (continuing): {error}");
-                    }
+                if let Err(error) = handle_message(
+                    inbound,
+                    config,
+                    reconciler,
+                    &mut sink,
+                    queue,
+                    events_tx,
+                    &exec_manager,
+                )
+                .await
+                {
+                    eprintln!("[berth-agent] handler error (continuing): {error}");
                 }
             }
             Some(outbound) = rx.recv() => {
@@ -167,22 +172,33 @@ async fn connect_and_serve(
                     break;
                 }
             }
+            Some(event) = events.recv() => {
+                if let Err(error) = send_json(&mut sink, &event).await {
+                    eprintln!("[berth-agent] deploy report send failed: {error}");
+                    // Kept for the next connection.
+                    let _ = events_tx.send(event);
+                    break;
+                }
+                if matches!(event, AgentToPanel::ReconcileResult { .. }) {
+                    match reconciler.running_service_ids().await {
+                        Ok(running) => telemetry.sync_logs(&running),
+                        Err(error) => eprintln!("[berth-agent] log sync failed: {error}"),
+                    }
+                }
+            }
         }
     }
 
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
 async fn handle_message(
     inbound: PanelToAgent,
     config: &AgentConfig,
     reconciler: &DockerReconciler,
     sink: &mut WsSink,
-    stream: &mut WsStream,
-    outbound: &mut mpsc::Receiver<AgentToPanel>,
-    deferred: &mut Vec<PanelToAgent>,
-    telemetry: &Telemetry,
+    queue: &ReconcileQueue,
+    events: &mpsc::UnboundedSender<AgentToPanel>,
     exec_manager: &ExecManager,
 ) -> AgentResult<()> {
     match inbound {
@@ -201,111 +217,11 @@ async fn handle_message(
                     .map(|id| format!(" [request {id}]"))
                     .unwrap_or_default()
             );
-            // Captured before the reconcile runs: the panel can change a
-            // service's commit meanwhile, and must hear which one this run built.
-            let revisions: std::collections::BTreeMap<String, String> = services
-                .iter()
-                .filter_map(|spec| spec.revision().map(|revision| (spec.id.clone(), revision)))
-                .collect();
-            let (log_tx, mut log_rx) = mpsc::unbounded_channel::<(String, String)>();
-            let reconcile = reconciler.reconcile(
-                &services,
-                &proxies,
-                panel.as_ref(),
-                &force_service_ids,
-                Some(&log_tx),
-            );
-            tokio::pin!(reconcile);
-            let outcome = loop {
-                tokio::select! {
-                    result = &mut reconcile => break result,
-                    Some((service_id, log_chunk)) = log_rx.recv() => {
-                        send_build_progress(sink, service_id, log_chunk).await?;
-                    }
-                    Some(message) = outbound.recv() => {
-                        send_json(sink, &message).await?;
-                    }
-                    frame = stream.next() => {
-                        match frame {
-                            Some(Ok(message)) => {
-                                if let Ok(text) = message.to_text() {
-                                    if let Ok(panel_message) = serde_json::from_str::<PanelToAgent>(text) {
-                                        deferred.push(panel_message);
-                                    }
-                                }
-                                sink.flush().await?;
-                            }
-                            Some(Err(error)) => return Err(error.into()),
-                            None => return Err("panel closed the connection during a reconcile".into()),
-                        }
-                    }
-                }
-            };
-            while let Ok((service_id, log_chunk)) = log_rx.try_recv() {
-                send_build_progress(sink, service_id, log_chunk).await?;
-            }
-
-            let outcome = match outcome {
-                Ok(outcome) => outcome,
-                Err(error) => {
-                    let reason = redact_credentials(&error.to_string());
-                    let failed = services
-                        .iter()
-                        .map(|service| FailedApply {
-                            service_id: service.id.clone(),
-                            reason: reason.clone(),
-                        })
-                        .collect();
-                    let result = AgentToPanel::ReconcileResult {
-                        applied: Vec::new(),
-                        failed,
-                        revisions: revisions.clone(),
-                    };
-                    send_json(sink, &result).await?;
-                    return Err(error);
-                }
-            };
-
-            let running: Vec<String> = outcome
-                .statuses
-                .iter()
-                .filter(|status| matches!(status.state, ServiceState::Running))
-                .map(|status| status.service_id.clone())
-                .collect();
-            telemetry.sync_logs(&running);
-
-            for status in outcome.statuses {
-                let revision = revisions.get(&status.service_id).cloned();
-                let event = AgentToPanel::ServiceStatus {
-                    service_id: status.service_id,
-                    state: status.state,
-                    container_id: status.container_id,
-                    deployed: status.deployed,
-                    revision,
-                };
-                send_json(sink, &event).await?;
-            }
-
-            let result = AgentToPanel::ReconcileResult {
-                applied: outcome.applied,
-                failed: outcome.failed,
-                revisions,
-            };
-            send_json(sink, &result).await?;
+            queue
+                .submit(services, proxies, panel, force_service_ids)
+                .await;
         }
-        PanelToAgent::RemoveService { service_id } => {
-            let removed = reconciler.remove_service(&service_id).await?;
-            if removed {
-                let event = AgentToPanel::ServiceStatus {
-                    service_id,
-                    state: ServiceState::Stopped,
-                    container_id: None,
-                    deployed: false,
-                    revision: None,
-                };
-                send_json(sink, &event).await?;
-            }
-        }
+        PanelToAgent::RemoveService { service_id } => queue.remove(&service_id),
         PanelToAgent::StreamLogs { service_id, .. } => {
             eprintln!("[berth-agent] log streaming not implemented for {service_id}");
         }
@@ -321,7 +237,9 @@ async fn handle_message(
         }
         PanelToAgent::CertificateIssued { cert_pem } => {
             enroll::install_renewed_certificate(config, &cert_pem)?;
-            eprintln!("[berth-agent] client certificate renewed; it is used from the next reconnect");
+            eprintln!(
+                "[berth-agent] client certificate renewed; it is used from the next reconnect"
+            );
         }
         PanelToAgent::RunBackup {
             backup_id,
@@ -331,24 +249,32 @@ async fn handle_message(
             object_key,
             ..
         } => {
-            let result =
-                backup::run_backup(reconciler.docker_bin(), &container_name, &dump_command, &target, &object_key)
-                    .await;
-            let event = match result {
-                Ok(size_bytes) => AgentToPanel::BackupResult {
-                    backup_id,
-                    success: true,
-                    size_bytes: Some(size_bytes),
-                    error: None,
-                },
-                Err(error) => AgentToPanel::BackupResult {
-                    backup_id,
-                    success: false,
-                    size_bytes: None,
-                    error: Some(error.to_string()),
-                },
-            };
-            send_json(sink, &event).await?;
+            let (docker_bin, events) = (reconciler.docker_bin().to_string(), events.clone());
+            tokio::spawn(async move {
+                let result = backup::run_backup(
+                    &docker_bin,
+                    &container_name,
+                    &dump_command,
+                    &target,
+                    &object_key,
+                )
+                .await;
+                let event = match result {
+                    Ok(size_bytes) => AgentToPanel::BackupResult {
+                        backup_id,
+                        success: true,
+                        size_bytes: Some(size_bytes),
+                        error: None,
+                    },
+                    Err(error) => AgentToPanel::BackupResult {
+                        backup_id,
+                        success: false,
+                        size_bytes: None,
+                        error: Some(error.to_string()),
+                    },
+                };
+                let _ = events.send(event);
+            });
         }
         PanelToAgent::RunRestore {
             service_id,
@@ -357,27 +283,30 @@ async fn handle_message(
             target,
             object_key,
         } => {
-            let result = backup::run_restore(
-                reconciler.docker_bin(),
-                &container_name,
-                &restore_command,
-                &target,
-                &object_key,
-            )
-            .await;
-            let event = match result {
-                Ok(()) => AgentToPanel::RestoreResult {
-                    service_id,
-                    success: true,
-                    error: None,
-                },
-                Err(error) => AgentToPanel::RestoreResult {
-                    service_id,
-                    success: false,
-                    error: Some(error.to_string()),
-                },
-            };
-            send_json(sink, &event).await?;
+            let (docker_bin, events) = (reconciler.docker_bin().to_string(), events.clone());
+            tokio::spawn(async move {
+                let result = backup::run_restore(
+                    &docker_bin,
+                    &container_name,
+                    &restore_command,
+                    &target,
+                    &object_key,
+                )
+                .await;
+                let event = match result {
+                    Ok(()) => AgentToPanel::RestoreResult {
+                        service_id,
+                        success: true,
+                        error: None,
+                    },
+                    Err(error) => AgentToPanel::RestoreResult {
+                        service_id,
+                        success: false,
+                        error: Some(error.to_string()),
+                    },
+                };
+                let _ = events.send(event);
+            });
         }
         PanelToAgent::ExecStart {
             session_id,
@@ -391,7 +320,11 @@ async fn handle_message(
         PanelToAgent::ExecStop { session_id } => {
             exec_manager.stop(&session_id).await;
         }
-        PanelToAgent::ExecResize { session_id, cols, rows } => {
+        PanelToAgent::ExecResize {
+            session_id,
+            cols,
+            rows,
+        } => {
             exec_manager.resize(&session_id, cols, rows).await;
         }
     }
@@ -422,19 +355,6 @@ fn launch_self_update() {
     if let Err(error) = result {
         eprintln!("[berth-agent] failed to launch self-update: {error}");
     }
-}
-
-async fn send_build_progress(
-    sink: &mut WsSink,
-    service_id: String,
-    log_chunk: String,
-) -> AgentResult<()> {
-    let event = AgentToPanel::BuildProgress {
-        service_id,
-        stage: "build".to_string(),
-        log_chunk,
-    };
-    send_json(sink, &event).await
 }
 
 async fn send_json(sink: &mut WsSink, message: &AgentToPanel) -> AgentResult<()> {
