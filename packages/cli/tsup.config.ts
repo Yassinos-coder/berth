@@ -6,6 +6,6 @@ export default defineConfig({
   target: 'node20',
   clean: true,
   banner: { js: '#!/usr/bin/env node' },
-  // @berth/config is a private workspace package: bundle it so the published CLI installs on its own.
-  noExternal: ['@berth/config', '@berth/mcp-core'],
+  // Workspace packages are private: bundle them so the published CLI installs on its own.
+  noExternal: ['@berth/config', '@berth/mcp-core', '@berth/protocol'],
 });

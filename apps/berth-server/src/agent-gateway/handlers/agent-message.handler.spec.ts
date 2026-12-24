@@ -40,6 +40,8 @@ function build(options: { service?: object | null; deployment?: object | null; p
     autoRollback as never,
     volumeUsage as never,
     edgeTraffic as never,
+    {} as never,
+    {} as never,
   );
   return { handler, prisma, notifications, certificateRenewal, autoRollback, volumeUsage, edgeTraffic };
 }

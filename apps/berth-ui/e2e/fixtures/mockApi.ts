@@ -95,6 +95,9 @@ export interface MockOptions {
   /** GET /config/detect. */
   configDetection?: Record<string, unknown>;
   githubRepos?: { fullName: string; defaultBranch: string; private: boolean }[];
+  /** False until a backup password has been set. */
+  backupKey?: boolean;
+  backups?: unknown[];
 }
 
 const json = (route: Route, body: unknown, status = 200) =>
@@ -262,6 +265,15 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<Ap
     if (path === '/status-pages' && method === 'GET') return json(route, options.statusPages ?? []);
     if (path === '/incidents' && method === 'GET') return json(route, options.incidents ?? []);
 
+    if (path === '/backup-key' && method === 'GET') {
+      return json(route, (options.backupKey ?? true) ? { configured: true, createdAt: BACKUP.startedAt } : { configured: false });
+    }
+    if (path === '/backups' && method === 'GET') return json(route, options.backups ?? [BACKUP]);
+    if (path === '/backups/subjects') return json(route, BACKUP_SUBJECTS);
+    if (path === '/services/svc-db/server-settings' && method === 'GET') return json(route, { supported: true, settings: [] });
+    if (path === '/services/svc-db/data/tables') return json(route, DATA_TABLES);
+    if (path === '/services/svc-db/data/rows') return json(route, DATA_ROWS);
+
     if (method === 'GET') return json(route, []);
     return json(route, {});
   });
@@ -341,4 +353,74 @@ export const PUBLIC_STATUS = {
       updates: [update('u3', 'resolved', 'The upgrade finished and everything is back.', '2026-12-10T01:30:00Z')],
     },
   ],
+};
+
+export const BACKUP = {
+  id: 'bk-1',
+  subject: 'svc-db',
+  serviceId: 'svc-db',
+  serviceName: 'orders-db',
+  serverId: 'srv1',
+  engine: 'postgres',
+  format: 'native',
+  trigger: 'schedule',
+  status: 'success',
+  verified: true,
+  sizeBytes: 48_300_000,
+  copies: [],
+  fileName: 'orders-db-20261224-0200-a1b2c3d4e5f6.berth.tar',
+  startedAt: '2026-12-24T02:00:00Z',
+  finishedAt: '2026-12-24T02:00:40Z',
+};
+
+export const BACKUP_SUBJECTS = [
+  {
+    subject: 'svc-db',
+    name: 'orders-db',
+    serverId: 'srv1',
+    serverName: 'edge-1',
+    unavailable: null,
+    suggested: { engine: 'postgres', port: 5432 },
+    policy: {
+      engine: 'postgres',
+      port: 5432,
+      every: 'daily',
+      hour: 2,
+      minute: 0,
+      weekday: 0,
+      keepDaily: 7,
+      keepWeekly: 4,
+      keepMonthly: 6,
+      verify: true,
+      continuous: false,
+      destinationIds: [],
+    },
+    lastBackup: BACKUP,
+    lastSuccessAt: BACKUP.finishedAt,
+  },
+];
+
+export const DATA_TABLES = {
+  databases: ['orders'],
+  database: 'orders',
+  tables: [
+    { schema: 'public', name: 'customers', rows: 1284 },
+    { schema: 'public', name: 'orders', rows: 90210 },
+  ],
+};
+
+export const DATA_ROWS = {
+  columns: ['id', 'email', 'full_name', 'city', 'country', 'created_at', 'last_order_at', 'notes'],
+  rows: Array.from({ length: 40 }, (_, index) => [
+    String(index + 1),
+    `buyer${index + 1}@example.com`,
+    'Salma Bennani',
+    'Casablanca',
+    'Morocco',
+    '2026-11-02 10:14:00+00',
+    index % 3 === 0 ? null : '2026-12-20 18:02:11+00',
+    'Prefers delivery after six in the evening, rings twice',
+  ]),
+  offset: 0,
+  next: 100,
 };

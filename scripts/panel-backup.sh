@@ -4,12 +4,17 @@
 #   berth-backup list            show the backups on this server
 #   berth-backup install-timer   set up the nightly backup (done by the installer)
 #   berth-backup restore FILE    restore the database from a backup
-#   berth-backup restore FILE --with-config   also restore .env and the CA certificates
+#   berth-backup restore FILE --with-config   rebuild this server from a backup of another:
+#                                its database, secrets and certificates
+# FILE is a nightly .tar.gz, or an encrypted .berth.tar downloaded from the Backups page.
 # A backup holds the panel database, .env (which contains BERTH_MASTER_KEY) and the
 # CA certificates. Keep copies off this server: the key and the data are both here.
 set -euo pipefail
 
 ROOT="${BERTH_REPO_DIR:-/opt/berth}"
+ENV_DIR="${BERTH_ENV_DIR:-/etc/berth}"
+# What describes the server being restored onto, not the one that was lost.
+HOST_KEYS="POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB DATABASE_URL BERTH_LOCAL_HOSTNAME BERTH_LOCAL_BOOTSTRAP BERTH_SETUP_KEY"
 DEST="${BERTH_BACKUP_DIR:-/var/backups/berth}"
 KEEP="${BERTH_BACKUP_KEEP:-14}"
 PG_CONTAINER="${BERTH_PG_CONTAINER:-berth-postgres}"
@@ -66,36 +71,119 @@ list() {
   ls -1t "$DEST"/berth-*.tar.gz 2>/dev/null || log "no backups yet in $DEST"
 }
 
-restore() {
-  local file="${1:-}" with_config="${2:-}" user db work
-  [[ -n "$file" && -f "$file" ]] || die "usage: berth-backup restore FILE [--with-config]"
-  tar -tzf "$file" ./db.dump >/dev/null 2>&1 || die "$file is not a Berth backup"
+env_line() { grep -E "^$2=" "$1" 2>/dev/null | tail -n1 || true; }
 
-  user="$(env_value POSTGRES_USER berth)"
-  db="$(env_value POSTGRES_DB berth)"
+# merge_env BACKUP CURRENT: the backup's settings and secrets, keeping what belongs to this server.
+# An address that was a bare IP belonged to the old server too; a domain moves with its DNS.
+merge_env() {
+  local backup="$1" current="$2" keys="$HOST_KEYS" key
+  for key in BERTH_CORS_ORIGIN BERTH_PUBLIC_PANEL_URL; do
+    if env_line "$backup" "$key" | grep -qE '://[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(:|/|$)'; then
+      keys="$keys $key"
+    fi
+  done
+
+  local drop=""
+  for key in $keys; do
+    [[ -n "$(env_line "$current" "$key")" ]] && drop="${drop:+$drop|}$key"
+  done
+  if [[ -z "$drop" ]]; then
+    cat "$backup"
+    return 0
+  fi
+  grep -vE "^($drop)=" "$backup" || true
+  grep -E "^($drop)=" "$current"
+}
+
+# Turns an encrypted download into the plain archive, using the panel's own image so that nothing
+# has to be installed. The password goes through the environment, never the command line.
+decrypt() {
+  local file="$1" out="$2" image
+  image="$(docker inspect -f '{{.Image}}' "$SERVER_CONTAINER" 2>/dev/null)" \
+    || die "the panel is not installed here: run install.sh first"
+  if [[ -z "${BERTH_BACKUP_PASSWORD:-}" ]]; then
+    read -rsp 'Backup password: ' BERTH_BACKUP_PASSWORD </dev/tty
+    printf '\n' >&2
+  fi
+  export BERTH_BACKUP_PASSWORD
+  docker run --rm --network none -e BERTH_BACKUP_PASSWORD \
+    -v "$(realpath "$file"):/backup.berth.tar:ro" \
+    -v "$ROOT/scripts/open-panel-backup.mjs:/repo/apps/berth-server/open-panel-backup.mjs:ro" \
+    --entrypoint node "$image" open-panel-backup.mjs /backup.berth.tar >"$out" \
+    || die "the backup could not be decrypted"
+  unset BERTH_BACKUP_PASSWORD
+}
+
+# The local agent trusted the certificate authority this install made; the restored one replaces it.
+reenrol_local_agent() {
+  local user="$1" db="$2" token
+  token="$(env_value BERTH_LOCAL_BOOTSTRAP '')"
+  [[ -n "$token" && "$token" =~ ^[A-Za-z0-9_-]+$ ]] || { log "no local bootstrap token: re-enrol this server from Servers"; return 0; }
+  docker exec -i "$PG_CONTAINER" psql -q -v ON_ERROR_STOP=1 -U "$user" -d "$db" <<SQL
+UPDATE "Server" SET "bootstrapToken" = '$token', "bootstrapExpires" = now() + interval '1 hour',
+  "certSerial" = NULL, "pendingCertSerial" = NULL, status = 'enrolling' WHERE "isLocal";
+SQL
+}
+
+restart_local_agent() {
+  [[ -f "$ENV_DIR/agent.env" && -f "$ROOT/panel-certs/ca.pem" ]] || return 0
+  local token
+  token="$(env_value BERTH_LOCAL_BOOTSTRAP '')"
+  install -m 0644 "$ROOT/panel-certs/ca.pem" "$ENV_DIR/ca.crt"
+  rm -f "$ENV_DIR/agent.crt" "$ENV_DIR/agent.key"
+  sed -i "s|^BERTH_BOOTSTRAP=.*|BERTH_BOOTSTRAP=$token|" "$ENV_DIR/agent.env"
+  systemctl restart berth-agent
+}
+
+restore() {
+  local file="${1:-}" with_config="${2:-}" user db work archive
+  [[ -n "$file" && -f "$file" ]] || die "usage: berth-backup restore FILE [--with-config]"
+  umask 077
   work="$(mktemp -d)"
   trap "rm -rf '$work'" EXIT
-  tar -xzf "$file" -C "$work"
+  archive="$file"
+  if [[ "$file" == *.berth.tar ]]; then
+    archive="$work/panel.tar.gz"
+    decrypt "$file" "$archive"
+  fi
+  # Entries are `db.dump` from the panel and `./db.dump` from the nightly script.
+  tar -tzf "$archive" | grep -qE '^(\./)?db\.dump$' || die "$file is not a backup of the Berth panel"
+  mkdir "$work/content"
+  tar -xzf "$archive" -C "$work/content"
+
+  log "keeping a copy of the current database first"
+  (backup) || die "could not save the current database, so nothing was changed"
 
   log "stopping the panel (deployed services keep running)"
   docker stop "$SERVER_CONTAINER" >/dev/null 2>&1 || true
 
   if [[ "$with_config" == "--with-config" ]]; then
-    [[ -f "$work/env" ]] && install -m 0600 "$work/env" "$ROOT/.env"
-    if [[ -d "$work/panel-certs" ]]; then
-      mkdir -p "$ROOT/panel-certs"
-      cp -a "$work/panel-certs/." "$ROOT/panel-certs/"
+    if [[ -f "$work/content/env" ]]; then
+      merge_env "$work/content/env" "$ROOT/.env" >"$work/merged.env"
+      install -m 0600 "$work/merged.env" "$ROOT/.env"
     fi
-    log "restored .env and certificates"
-    user="$(env_value POSTGRES_USER berth)"
-    db="$(env_value POSTGRES_DB berth)"
+    if [[ -d "$work/content/panel-certs" ]]; then
+      mkdir -p "$ROOT/panel-certs"
+      cp -a "$work/content/panel-certs/." "$ROOT/panel-certs/"
+    fi
+    log "restored the secrets and certificates"
   fi
 
+  user="$(env_value POSTGRES_USER berth)"
+  db="$(env_value POSTGRES_DB berth)"
   log "restoring the database"
-  docker exec -i "$PG_CONTAINER" pg_restore -U "$user" -d "$db" --clean --if-exists --no-owner <"$work/db.dump"
+  # Into an empty one: tables newer than the backup would otherwise collide with the next migration.
+  docker exec "$PG_CONTAINER" dropdb --force --if-exists -U "$user" --maintenance-db=template1 "$db"
+  docker exec "$PG_CONTAINER" createdb -U "$user" --maintenance-db=template1 "$db"
+  docker exec -i "$PG_CONTAINER" pg_restore -U "$user" -d "$db" --no-owner --exit-on-error <"$work/content/db.dump"
+
+  [[ "$with_config" == "--with-config" ]] && reenrol_local_agent "$user" "$db"
 
   log "starting the panel"
-  docker start "$SERVER_CONTAINER" >/dev/null
+  # `up`, not `start`: a changed .env only reaches a recreated container.
+  docker compose -f "$ROOT/docker-compose.prod.yml" --project-directory "$ROOT" up -d server >/dev/null
+
+  [[ "$with_config" == "--with-config" ]] && restart_local_agent
   log "done"
 }
 
@@ -135,6 +223,9 @@ UNIT
   systemctl enable --now berth-backup.timer >/dev/null
   log "nightly backups on, kept in $DEST (newest $KEEP). Run 'sudo berth-backup' any time."
 }
+
+# Sourced by the tests, which call the functions on their own.
+[[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
 
 case "${1:-backup}" in
   install-timer) install_timer ;;

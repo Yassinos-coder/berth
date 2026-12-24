@@ -190,7 +190,7 @@ export class RuleEngine {
         title: `${service.name} has never been backed up`,
         detail:
           backupTargets === 0
-            ? `${service.name} holds data but no backup destination is set up. Add one under Settings, then back it up.`
+            ? `${service.name} holds data and nothing backs it up. Set up a schedule under Backups.`
             : `${service.name} holds data and has no backup yet. Run one now, so a mistake or disk failure is recoverable.`,
         evidence: ['No successful backup on record'],
       },

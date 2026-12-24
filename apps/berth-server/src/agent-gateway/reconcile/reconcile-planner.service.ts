@@ -1,3 +1,4 @@
+import { DatabaseSettingsUtil } from '../../common/database/database-settings.util';
 import { Injectable } from '@nestjs/common';
 import type {
   PortMapping,
@@ -84,7 +85,8 @@ export class ReconcilePlanner {
       env,
       ports: this.toPorts(service),
       volumes: this.toVolumes(service),
-      command: this.toCommand(service, env),
+      command: DatabaseSettingsUtil.command(service.templateKind, service.serverSettings, this.toCommand(service, env)),
+      initScripts: this.toInitScripts(service),
       aliases: service.internalDomains,
       resources: {
         cpuCores: service.cpuCores,
@@ -107,6 +109,11 @@ export class ReconcilePlanner {
       targetPlatform: service.targetPlatform as 'linux/amd64' | 'linux/arm64' | undefined,
       releaseCommand: service.releaseCommand ?? undefined,
     };
+  }
+
+  private toInitScripts(service: ServiceWithEnv): ServiceSpec['initScripts'] {
+    if (!service.initScriptsEncrypted) return undefined;
+    return JSON.parse(this.cipher.decrypt(service.initScriptsEncrypted)) as ServiceSpec['initScripts'];
   }
 
   private toPorts(service: ServiceWithEnv): PortMapping[] {

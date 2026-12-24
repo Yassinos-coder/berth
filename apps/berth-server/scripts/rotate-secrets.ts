@@ -24,7 +24,8 @@ const TARGETS: Target[] = [
   { model: 'notificationChannel', fields: ['smtpPasswordEncrypted'] },
   { model: 'registryCredential', fields: ['passwordEncrypted'] },
   { model: 'sourceCredential', fields: ['tokenEncrypted'] },
-  { model: 'backupTarget', fields: ['secretAccessKeyEncrypted'] },
+  { model: 'backupDestination', fields: ['secretAccessKeyEncrypted', 'privateKeyEncrypted'] },
+  { model: 'service', fields: ['initScriptsEncrypted'] },
   { model: 'envVar', fields: ['value'], where: { isSecret: true } },
 ];
 
@@ -50,7 +51,7 @@ async function rotateTable(target: Target): Promise<number> {
     const data: Record<string, string> = {};
     for (const field of target.fields) {
       const stored = row[field];
-      if (typeof stored !== 'string' || !cipher.needsRotation(stored)) continue;
+      if (typeof stored !== 'string' || !stored || !cipher.needsRotation(stored)) continue;
       data[field] = cipher.encrypt(cipher.decrypt(stored));
     }
     if (Object.keys(data).length === 0) continue;

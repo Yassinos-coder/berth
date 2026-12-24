@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.0] - 2026-12-24
+
+### Added
+- Backups page: every database, service volume and Berth itself, on a schedule or on demand, with retention, a restore test after each backup and an alert when one fails.
+- Backups are encrypted with a password you set. Download them, open them in the browser, with `berth backup open` or with `age`, and import them again.
+- Restore from the panel, including to a point in time for PostgreSQL with continuous backup.
+- Copies to another server by SFTP, or to an S3 compatible bucket.
+- Rebuild a lost server from a Berth backup with `berth-backup restore FILE.berth.tar --with-config`.
+- Read-only Data tab on database services: tables and rows, Redis keys, MongoDB collections.
+- Startup scripts and server settings for databases.
+
+### Changed
+- Backups stay on the server instead of going straight to S3. Existing S3 targets become copy destinations.
+
+### Removed
+- The backup history from earlier versions. The files it listed stay in their buckets, as plain dumps. Update the agent together with the panel.
+
 ## [0.34.0] - 2026-12-24
 
 ### Added

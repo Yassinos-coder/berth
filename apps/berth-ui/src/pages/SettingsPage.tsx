@@ -28,7 +28,6 @@ import { McpConnectCard } from '@/features/auth/components/McpConnectCard';
 import { useOAuthGrants, useRevokeOAuthGrant } from '@/hooks/useConnect';
 import { SessionsSettings } from '@/features/auth/SessionsSettings';
 import { RegistryCredentialsSettings } from '@/features/auth/RegistryCredentialsSettings';
-import { BackupTargetsSettings } from '@/features/backups/BackupTargetsSettings';
 import { NotificationChannelsSettings } from '@/features/notifications/NotificationChannelsSettings';
 import { EnvironmentsSettings } from '@/features/environments/EnvironmentsSettings';
 import { SourceIntegrationsSettings } from '@/features/integrations/SourceIntegrationsSettings';
@@ -397,10 +396,6 @@ export function SettingsPage() {
 
         {current.id === 'branding' ? (<div className="mt-4">
           {canManageResources ? <BrandingSettings /> : null}
-        </div>) : null}
-
-        {current.id === 'backups' ? (<div className="mt-4">
-          <BackupTargetsSettings />
         </div>) : null}
 
         {current.id === 'notifications' ? (<div className="mt-4 space-y-4">

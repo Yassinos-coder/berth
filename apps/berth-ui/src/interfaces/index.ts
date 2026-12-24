@@ -387,30 +387,6 @@ export interface NotificationChannel {
   createdAt: string;
 }
 
-export interface BackupTarget {
-  id: string;
-  name: string;
-  endpoint: string;
-  bucket: string;
-  region: string;
-  accessKeyId: string;
-  createdAt: string;
-}
-
-export type BackupStatus = 'running' | 'success' | 'failed';
-
-export interface Backup {
-  id: string;
-  serviceId: string;
-  backupTargetId: string;
-  backupTargetName: string;
-  status: BackupStatus;
-  sizeBytes?: number;
-  errorMessage?: string;
-  startedAt: string;
-  finishedAt?: string;
-}
-
 export interface RegistryCredential {
   id: string;
   name: string;

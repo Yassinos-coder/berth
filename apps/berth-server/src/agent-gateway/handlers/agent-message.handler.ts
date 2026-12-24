@@ -3,7 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import {
   ActivityKind,
   AgentStatus,
-  BackupStatus,
   DeploymentStatus,
   ServiceState,
 } from '@prisma/client';
@@ -23,6 +22,8 @@ import { EdgeTrafficService } from '../../metrics/services/edge-traffic.service'
 import { PendingDeployment } from './pending-deployment.util';
 import { BuildMarker } from '../buffers/build-marker.util';
 import { ServiceOwnership } from './service-ownership';
+import { AgentEvents } from '../events/agent-events.service';
+import { AgentRequests } from '../requests/agent-requests.service';
 
 @Injectable()
 export class AgentMessageHandler {
@@ -45,6 +46,8 @@ export class AgentMessageHandler {
     private readonly autoRollback: AutoRollbackService,
     private readonly volumeUsage: VolumeUsageService,
     private readonly edgeTraffic: EdgeTrafficService,
+    private readonly agentEvents: AgentEvents,
+    private readonly agentRequests: AgentRequests,
   ) {}
 
   async handle(serverId: string, message: AgentToPanel): Promise<void> {
@@ -116,11 +119,12 @@ export class AgentMessageHandler {
       case 'ReconcileResult':
         await this.onReconcileResult(serverId, message.applied, message.failed, message.revisions ?? {});
         return;
-      case 'BackupResult':
-        await this.onBackupResult(serverId, message);
+      case 'BackupRecords':
+      case 'BackupRemoved':
+        await this.agentEvents.backup(serverId, message);
         return;
-      case 'RestoreResult':
-        await this.onRestoreResult(message);
+      case 'AgentReply':
+        this.agentRequests.settle(serverId, message);
         return;
       case 'ExecOutput':
       case 'ExecExit':
@@ -184,69 +188,6 @@ export class AgentMessageHandler {
         severity: reason ? 'error' : 'info',
       });
     }
-  }
-
-  private async onBackupResult(
-    serverId: string,
-    message: Extract<AgentToPanel, { type: 'BackupResult' }>,
-  ): Promise<void> {
-    const owned = await this.prisma.backup.findFirst({
-      where: { id: message.backupId, service: { serverId } },
-      select: { id: true },
-    });
-    if (!owned) return;
-    const backup = await this.prisma.backup.update({
-      where: { id: owned.id },
-      data: {
-        status: message.success ? BackupStatus.success : BackupStatus.failed,
-        sizeBytes: message.sizeBytes ? BigInt(message.sizeBytes) : undefined,
-        errorMessage: message.error,
-        finishedAt: new Date(),
-      },
-      include: { service: { select: { name: true } } },
-    });
-    const title = `Backup ${message.success ? 'completed' : 'failed'} for ${backup.service.name}`;
-    const detail = message.success
-      ? `${formatBytes(message.sizeBytes)} uploaded`
-      : (message.error ?? 'Unknown error');
-    await this.activityService.record(backup.orgId, {
-      kind: ActivityKind.system,
-      title,
-      detail,
-      actor: 'agent',
-    });
-    if (!message.success) {
-      await this.notifications.notify(backup.orgId, {
-        title,
-        detail,
-        severity: 'error',
-      });
-    }
-  }
-
-  private async onRestoreResult(
-    message: Extract<AgentToPanel, { type: 'RestoreResult' }>,
-  ): Promise<void> {
-    const service = await this.prisma.service.findUnique({
-      where: { id: message.serviceId },
-      select: { orgId: true, name: true },
-    });
-    if (!service) return;
-    const title = `Restore ${message.success ? 'completed' : 'failed'} for ${service.name}`;
-    const detail = message.success
-      ? 'Restore finished successfully.'
-      : (message.error ?? 'Unknown error');
-    await this.activityService.record(service.orgId, {
-      kind: ActivityKind.system,
-      title,
-      detail,
-      actor: 'agent',
-    });
-    await this.notifications.notify(service.orgId, {
-      title,
-      detail,
-      severity: message.success ? 'info' : 'error',
-    });
   }
 
   private async onEnrolled(
@@ -370,10 +311,4 @@ export class AgentMessageHandler {
 
 function randomSuffix(): string {
   return Math.random().toString(36).slice(2, 8);
-}
-
-function formatBytes(bytes: number | undefined): string {
-  if (!bytes) return '0 B';
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }

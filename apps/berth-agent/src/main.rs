@@ -10,6 +10,7 @@ mod edge_stats;
 mod enroll;
 mod exec;
 mod host;
+mod initdb;
 mod lanes;
 mod panel;
 mod protocol;

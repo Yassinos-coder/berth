@@ -4,6 +4,7 @@ import type { WebSocket } from 'ws';
 import { PROTOCOL_VERSION, type PanelToAgent } from '@berth/protocol';
 import { ReconcilePlanner } from '../reconcile/reconcile-planner.service';
 import { ReconcileRepository } from '../reconcile/reconcile.repository';
+import { AgentEvents } from '../events/agent-events.service';
 
 @Injectable()
 export class AgentRegistry {
@@ -14,6 +15,7 @@ export class AgentRegistry {
   constructor(
     private readonly planner: ReconcilePlanner,
     private readonly repository: ReconcileRepository,
+    private readonly events: AgentEvents,
   ) {}
 
   register(serverId: string, socket: WebSocket, protocol: number): void {
@@ -39,6 +41,11 @@ export class AgentRegistry {
 
   isOnline(serverId: string): boolean {
     return this.sockets.has(serverId);
+  }
+
+  /** The protocol the connected agent speaks, or 0 when it is offline. */
+  protocolOf(serverId: string): number {
+    return this.sockets.has(serverId) ? (this.protocols.get(serverId) ?? PROTOCOL_VERSION) : 0;
   }
 
   send(serverId: string, message: PanelToAgent): boolean {
@@ -75,6 +82,7 @@ export class AgentRegistry {
       forceServiceIds,
       correlationId,
     });
+    this.events.reconciled(serverId);
   }
 
   async reconcileForService(

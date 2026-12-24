@@ -49,7 +49,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: 'networking', label: 'Networking', description: 'The panel domain and public status pages.', icon: Network },
   { id: 'resources', label: 'Resources', description: 'Memory scaling, alerts and the AI advisor.', icon: Gauge },
   { id: 'notifications', label: 'Notifications', description: 'Where Berth tells you about deploys and alerts.', icon: Bell },
-  { id: 'backups', label: 'Backups', description: 'Where database backups are stored.', icon: DatabaseBackup },
   { id: 'audit', label: 'Audit log', description: 'Who changed what, and when.', icon: ScrollText },
 ];
 
@@ -66,6 +65,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Servers', to: '/servers', icon: Server },
       { label: 'Proxy Hosts', to: '/proxy-hosts', icon: Globe },
       { label: 'Deployments', to: '/deployments', icon: Rocket },
+      { label: 'Backups', to: '/backups', icon: DatabaseBackup },
       { label: 'Incidents', to: '/incidents', icon: Siren },
     ],
   },

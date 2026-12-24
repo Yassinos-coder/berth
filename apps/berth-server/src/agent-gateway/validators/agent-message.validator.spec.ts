@@ -14,8 +14,9 @@ describe('AgentMessageValidator', () => {
     { type: 'EdgeStats' },
     { type: 'HostUsage' },
     { type: 'ReconcileResult' },
-    { type: 'BackupResult' },
-    { type: 'RestoreResult' },
+    { type: 'BackupRecords' },
+    { type: 'BackupRemoved' },
+    { type: 'AgentReply' },
     { type: 'ExecOutput' },
     { type: 'ExecExit' },
   ])('accepts $type', (message) => {

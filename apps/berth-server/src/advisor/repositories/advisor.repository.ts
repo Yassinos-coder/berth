@@ -78,7 +78,7 @@ export class AdvisorRepository {
         },
       }),
       this.prisma.proxyHost.findMany({ where: { orgId }, select: { serviceId: true, ssl: true } }),
-      this.prisma.backupTarget.count({ where: { orgId } }),
+      this.prisma.backupDestination.count({ where: { orgId } }),
       this.prisma.service.groupBy({
         by: ['serverId'],
         where: { orgId, volumePath: { not: null }, diskGb: { not: null } },
@@ -104,7 +104,7 @@ export class AdvisorRepository {
       }),
       this.prisma.backup.groupBy({
         by: ['serviceId'],
-        where: { orgId, status: BackupStatus.success },
+        where: { orgId, status: BackupStatus.success, serviceId: { not: null } },
       }),
     ]);
 
@@ -132,7 +132,7 @@ export class AdvisorRepository {
       deployStats: [...deployTotals].map(([serviceId, value]) => ({ serviceId, ...value })),
       proxyHosts,
       backupTargets,
-      servicesWithBackup: backupRows.map((row) => row.serviceId),
+      servicesWithBackup: backupRows.flatMap((row) => (row.serviceId ? [row.serviceId] : [])),
     };
   }
 

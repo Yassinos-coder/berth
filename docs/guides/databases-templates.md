@@ -38,7 +38,9 @@ Templates are ready-made services such as common apps. They are pre-filled servi
 
 ## Backups
 
-Database backups can be created from the panel. Test a restore before you need one. The steps are in [Operations](/operations#backup-and-restore).
+Schedule encrypted backups, keep copies on another server and restore them from the **Backups** page. See [Backups and restore](/guides/backups).
+
+On a database service, the **Data** tab lists its tables and rows (keys for Redis, collections for MongoDB). It is read-only and open to owners and admins. A new database can also take startup scripts and server settings.
 
 ## Volumes
 

@@ -143,6 +143,8 @@ export class ServiceRepository {
     volumePath?: string;
     internalDomains?: string[];
     command?: string[];
+    serverSettings?: string[];
+    initScriptsEncrypted?: string;
     environmentId?: string;
     env?: { key: string; value: string; isSecret: boolean }[];
   }): Promise<ServiceMutationResult<ServiceWithServer>> {
@@ -189,6 +191,10 @@ export class ServiceRepository {
       });
       return { status: 'saved', value: service };
     });
+  }
+
+  async setServerSettings(orgId: string, id: string, serverSettings: string[]): Promise<void> {
+    await this.prisma.service.updateMany({ where: { id, orgId }, data: { serverSettings } });
   }
 
   async updateBuildConfig(

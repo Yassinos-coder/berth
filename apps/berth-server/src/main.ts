@@ -55,6 +55,8 @@ async function bootstrap(): Promise<void> {
 
   const port = Number(process.env.BERTH_HTTP_PORT ?? 4000);
   await app.listen(port);
+  // Uploading a large backup takes longer than Node's five-minute default for one request.
+  (app.getHttpServer() as { requestTimeout: number }).requestTimeout = 6 * 60 * 60_000;
   new Logger('Bootstrap').log(
     `berth-server listening on http://localhost:${port}/api`,
   );

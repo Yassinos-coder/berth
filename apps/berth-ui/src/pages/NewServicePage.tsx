@@ -54,6 +54,8 @@ import { ConfigStackReview } from '@/features/config/ConfigStackReview';
 import type { ConfigDraftForm } from '@/features/config/configDraftRules';
 import { useConfigDraft } from '@/hooks/useConfigDraft';
 import { useCreateConfigStack } from '@/hooks/useConfigMutations';
+import { DatabaseSetupFields } from '@/features/services/new/DatabaseSetupFields';
+import { SCRIPT_KINDS, SETTINGS_KINDS, settingLines, type StartupScript } from '@/features/services/databaseOptions';
 import type { RegistryImage, ResourceLimits } from '@/interfaces';
 
 // What the git form starts with, so a berth.json that leaves a setting out is compared with this.
@@ -94,6 +96,8 @@ export function NewServicePage() {
   const [customCredentials, setCustomCredentials] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [dbSettings, setDbSettings] = useState('');
+  const [dbScripts, setDbScripts] = useState<StartupScript[]>([]);
   const [publicNetworking, setPublicNetworking] = useState(false);
   const [resources, setResources] = useState<ResourceLimits>({
     cpuCores: 1,
@@ -263,6 +267,9 @@ export function NewServicePage() {
           username: customCredentials ? username.trim() || undefined : undefined,
           password: customCredentials ? password.trim() || undefined : undefined,
           diskGb,
+          // A file picked for another database must not follow along after switching template.
+          serverSettings: SETTINGS_KINDS.has(templateKind ?? '') ? settingLines(dbSettings) : undefined,
+          initScripts: SCRIPT_KINDS.has(templateKind ?? '') && dbScripts.length ? dbScripts : undefined,
         },
         { onSuccess: () => navigate('/services') },
       );
@@ -657,6 +664,15 @@ export function NewServicePage() {
                       </div>
                     ) : null}
                   </div>
+                ) : null}
+                {managedDb ? (
+                  <DatabaseSetupFields
+                    kind={templateKind}
+                    settings={dbSettings}
+                    onSettings={setDbSettings}
+                    scripts={dbScripts}
+                    onScripts={setDbScripts}
+                  />
                 ) : null}
               </div>
             ) : null}

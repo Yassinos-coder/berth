@@ -16,6 +16,8 @@ import {
   type ServiceAction,
 } from '../services/services.service';
 import { ConnectionService } from '../services/connection.service';
+import { DatabaseConfigService } from '../services/database-config.service';
+import { ServerSettingsDto } from '../dto/database-config.dto';
 import { CreateServiceDto } from '../dto/create-service.dto';
 import { UpdateServiceDto } from '../dto/update-service.dto';
 import { ScaleServiceDto } from '../dto/scale-service.dto';
@@ -28,6 +30,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthenticatedUser } from '../../common/interfaces';
 import type {
   ConnectionDto,
+  DatabaseConfig,
   LogLine,
   MetricPeak,
   MetricPoint,
@@ -42,6 +45,7 @@ export class ServicesController {
     private readonly servicesService: ServicesService,
     private readonly connectionService: ConnectionService,
     private readonly serviceMove: ServiceMoveService,
+    private readonly databaseConfig: DatabaseConfigService,
   ) {}
 
   @Get()
@@ -64,6 +68,22 @@ export class ServicesController {
     @Param('id') id: string,
   ): Promise<ServiceDto> {
     return this.servicesService.getById(user.orgId, id);
+  }
+
+  @Roles(Role.owner, Role.admin, Role.deployer)
+  @Get(':id/server-settings')
+  serverSettings(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<DatabaseConfig> {
+    return this.databaseConfig.get(user.orgId, id);
+  }
+
+  @Roles(Role.owner, Role.admin, Role.deployer)
+  @Put(':id/server-settings')
+  saveServerSettings(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: ServerSettingsDto,
+  ): Promise<DatabaseConfig> {
+    return this.databaseConfig.save(user, id, dto.settings);
   }
 
   @Get(':id/logs')

@@ -13,7 +13,9 @@ import {
   MinLength,
   ValidateNested,
   Matches,
+  ArrayMaxSize,
 } from 'class-validator';
+import { InitScriptDto } from './database-config.dto';
 import { REPO_PATH_MESSAGE, REPO_PATH_PATTERN } from '../validators/repo-path.validator';
 import { ServiceKind } from '@prisma/client';
 import { ReplicaPolicyDto } from './replica-policy.dto';
@@ -144,6 +146,21 @@ export class CreateServiceDto {
   @IsArray()
   @IsString({ each: true })
   command?: string[];
+
+  /** Database templates only: `name=value` server settings. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @IsString({ each: true })
+  serverSettings?: string[];
+
+  /** Database templates only: run once, when the data volume is empty. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => InitScriptDto)
+  initScripts?: InitScriptDto[];
 
   @IsOptional()
   @IsInt()

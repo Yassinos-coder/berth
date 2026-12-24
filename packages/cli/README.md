@@ -28,6 +28,11 @@ The login is stored in `~/.config/berth/config.json` (mode 600). `BERTH_URL` and
 
 `<service>` accepts a name, an id, or any unambiguous prefix.
 
+## Backups
+
+`berth backup open <file>` turns a downloaded `.berth.tar` into the plain dump. It asks for the backup
+password (or reads `BERTH_BACKUP_PASSWORD`) and works without the panel or the server.
+
 ## MCP
 
 ```json

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-pub const PROTOCOL_VERSION: u32 = 2;
+pub const PROTOCOL_VERSION: u32 = 3;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -36,6 +36,15 @@ pub struct ServiceSpec {
     pub target_platform: Option<String>,
     #[serde(default)]
     pub release_command: Option<String>,
+    /// Left out of the spec hash when empty, so upgrading the agent recreates nothing.
+    #[serde(rename = "initScripts", default, skip_serializing_if = "Vec::is_empty")]
+    pub init_scripts: Vec<InitScript>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct InitScript {
+    pub name: String,
+    pub content: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -304,29 +313,11 @@ pub enum PanelToAgent {
         #[serde(rename = "certPem")]
         cert_pem: String,
     },
-    RunBackup {
-        #[serde(rename = "serviceId")]
-        service_id: String,
-        #[serde(rename = "backupId")]
-        backup_id: String,
-        #[serde(rename = "containerName")]
-        container_name: String,
-        #[serde(rename = "dumpCommand")]
-        dump_command: String,
-        target: BackupTarget,
-        #[serde(rename = "objectKey")]
-        object_key: String,
-    },
-    RunRestore {
-        #[serde(rename = "serviceId")]
-        service_id: String,
-        #[serde(rename = "containerName")]
-        container_name: String,
-        #[serde(rename = "restoreCommand")]
-        restore_command: String,
-        target: BackupTarget,
-        #[serde(rename = "objectKey")]
-        object_key: String,
+    /// Everything about backups and the data viewer. `request_id` asks for an `AgentReply`.
+    Backup {
+        #[serde(rename = "requestId", default)]
+        request_id: Option<String>,
+        command: crate::backup::types::Command,
     },
     ExecStart {
         #[serde(rename = "sessionId")]
@@ -349,17 +340,6 @@ pub enum PanelToAgent {
         cols: u16,
         rows: u16,
     },
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BackupTarget {
-    pub endpoint: String,
-    pub bucket: String,
-    #[serde(default)]
-    pub region: Option<String>,
-    pub access_key_id: String,
-    pub secret_access_key: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -430,18 +410,19 @@ pub enum AgentToPanel {
         #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
         revisions: std::collections::BTreeMap<String, String>,
     },
-    BackupResult {
-        #[serde(rename = "backupId")]
-        backup_id: String,
-        success: bool,
-        #[serde(rename = "sizeBytes")]
-        size_bytes: Option<u64>,
-        error: Option<String>,
+    BackupRecords {
+        records: Vec<crate::backup::types::Record>,
     },
-    RestoreResult {
-        #[serde(rename = "serviceId")]
-        service_id: String,
-        success: bool,
+    BackupRemoved {
+        ids: Vec<String>,
+    },
+    AgentReply {
+        #[serde(rename = "requestId")]
+        request_id: String,
+        ok: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        data: Option<serde_json::Value>,
+        #[serde(skip_serializing_if = "Option::is_none")]
         error: Option<String>,
     },
     ExecOutput {

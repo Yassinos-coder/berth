@@ -22,6 +22,7 @@ import { CertificateRenewalValidator } from '../validators/certificate-renewal.v
 import { AgentIdentityValidator } from '../validators/agent-identity.validator';
 import { CaDownloadValidator } from '../validators/ca-download.validator';
 import { ProtocolVersionValidator } from '../validators/protocol-version.validator';
+import { TransferService } from '../transfer/transfer.service';
 
 const MAX_PAYLOAD = 512 * 1024;
 const HEARTBEAT_MS = 30_000;
@@ -42,6 +43,7 @@ export class AgentGatewayService implements OnModuleInit, OnApplicationShutdown 
     private readonly prisma: PrismaService,
     private readonly certificateRenewal: CertificateRenewalService,
     private readonly health: ServerHealthService,
+    private readonly transfers: TransferService,
   ) {}
 
   onModuleInit(): void {
@@ -98,7 +100,28 @@ export class AgentGatewayService implements OnModuleInit, OnApplicationShutdown 
       this.handleAgent(ws, req, ProtocolVersionValidator.parse(protocol));
       return;
     }
+    if (url.pathname === '/transfer') {
+      void this.handleTransfer(ws, req, url.searchParams.get('ticket') ?? '');
+      return;
+    }
     ws.close(1008, 'unknown path');
+  }
+
+  /** The same certificate checks as the agent channel, then only the ticket's own server. */
+  private async handleTransfer(ws: WebSocket, req: IncomingMessage, ticket: string): Promise<void> {
+    const socket = req.socket as tls.TLSSocket;
+    const certificate = socket.authorized ? socket.getPeerCertificate() : undefined;
+    const cn = certificate?.subject?.CN;
+    const serverId = Array.isArray(cn) ? cn[0] : cn;
+    // Held until the certificate is checked, so no byte is read before anyone is listening.
+    ws.pause();
+    const ok = serverId ? await this.authorizeAgent(serverId, certificate?.serialNumber) : false;
+    ws.resume();
+    if (!serverId || !ok) {
+      ws.close(1008, 'certificate not accepted');
+      return;
+    }
+    this.transfers.accept(ws, serverId, ticket);
   }
 
   private handleEnroll(ws: WebSocket, url: URL): void {

@@ -35,6 +35,11 @@ import { ResourcePressure } from '@/features/services/utils/resourcePressure';
 import { EnvironmentPicker } from '@/features/services/EnvironmentPicker';
 import { RegistryCredentialPicker } from '@/features/services/RegistryCredentialPicker';
 import { BackupsPanel } from '@/features/services/BackupsPanel';
+import { DataViewer } from '@/features/services/DataViewer';
+import { ServerSettingsCard } from '@/features/services/ServerSettingsCard';
+import { SETTINGS_KINDS } from '@/features/services/databaseOptions';
+import { DATA_ENGINES } from '@/features/backups/backupLabels';
+import { useBackupPermissions, useBackupSubjects } from '@/hooks/useBackups';
 import { EditableServiceName } from '@/features/services/EditableServiceName';
 import { ServiceDomains } from '@/features/services/ServiceDomains';
 import { PlatformPicker } from '@/features/services/PlatformPicker';
@@ -75,13 +80,6 @@ import {
 import { useServiceDeployments, useRollback } from '@/hooks/useDeploymentsQueries';
 import { Format } from '@/lib/format';
 
-const BACKUP_SUPPORTED_TEMPLATE_KINDS = new Set([
-  'postgres',
-  'mysql',
-  'mariadb',
-  'mongo',
-]);
-
 const ServiceTerminal = lazy(() =>
   import('@/features/services/ServiceTerminal').then((m) => ({
     default: m.ServiceTerminal,
@@ -111,6 +109,7 @@ const SERVICE_TABS = [
   'metrics',
   'env',
   'domains',
+  'data',
   'backups',
   'settings',
 ];
@@ -135,6 +134,11 @@ export function ServiceDetailPage() {
   const rollback = useRollback();
   const proxyHosts = useProxyHosts();
   const servers = useServers();
+  // What can be backed up, and as what, decides which of the two tabs exist.
+  const backupSubject = useBackupSubjects().data?.find((subject) => subject.subject === id);
+  const engine = backupSubject?.policy?.engine ?? backupSubject?.suggested.engine;
+  const { canManage, canRun: canEditSettings } = useBackupPermissions();
+  const canBrowse = canManage && engine !== undefined && DATA_ENGINES.includes(engine);
   const serviceHosts = (proxyHosts.data ?? []).filter((host) => host.serviceId === id);
 
   const svc = service.data;
@@ -253,8 +257,12 @@ export function ServiceDetailPage() {
                   <TabsTrigger className="flex-none" value="domains">
                     Domains
                   </TabsTrigger>
-                  {svc.templateKind &&
-                  BACKUP_SUPPORTED_TEMPLATE_KINDS.has(svc.templateKind) ? (
+                  {canBrowse ? (
+                    <TabsTrigger className="flex-none" value="data">
+                      Data
+                    </TabsTrigger>
+                  ) : null}
+                  {backupSubject ? (
                     <TabsTrigger className="flex-none" value="backups">
                       Backups
                     </TabsTrigger>
@@ -271,10 +279,15 @@ export function ServiceDetailPage() {
                 </TabsContent>
               ) : null}
 
-              {svc.templateKind &&
-              BACKUP_SUPPORTED_TEMPLATE_KINDS.has(svc.templateKind) ? (
+              {canBrowse ? (
+                <TabsContent value="data" className="mt-4">
+                  <DataViewer serviceId={svc.id} />
+                </TabsContent>
+              ) : null}
+
+              {backupSubject ? (
                 <TabsContent value="backups" className="mt-4">
-                  <BackupsPanel serviceId={svc.id} />
+                  <BackupsPanel subject={backupSubject} />
                 </TabsContent>
               ) : null}
 
@@ -483,6 +496,9 @@ export function ServiceDetailPage() {
                   serviceId={svc.id}
                   registryCredentialId={svc.registryCredentialId}
                 />
+                {svc.templateKind && SETTINGS_KINDS.has(svc.templateKind) && canEditSettings ? (
+                  <ServerSettingsCard serviceId={svc.id} />
+                ) : null}
                 <ReleaseCommandSettings serviceId={svc.id} value={svc.releaseCommand} />
                 <PlatformPicker serviceId={svc.id} value={svc.targetPlatform} />
                 <MoveServiceCard service={svc} servers={servers.data ?? []} hasDomains={Boolean(svc.domain)} />

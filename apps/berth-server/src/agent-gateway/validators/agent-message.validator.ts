@@ -13,8 +13,9 @@ const KNOWN_TYPES: Record<AgentToPanel['type'], true> = {
   EdgeStats: true,
   HostUsage: true,
   ReconcileResult: true,
-  BackupResult: true,
-  RestoreResult: true,
+  BackupRecords: true,
+  BackupRemoved: true,
+  AgentReply: true,
   ExecOutput: true,
   ExecExit: true,
 };

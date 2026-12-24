@@ -4,6 +4,8 @@ import { Command } from 'commander';
 import { CONFIG_FILE_NAME } from '@berth/config';
 import { BerthApiClient, ConfigFileUtil, FormatUtil } from '@berth/mcp-core';
 import type { LogLine, ServiceAction } from '@berth/mcp-core';
+import { OpenBackup } from '@/backup/open-backup';
+import { PasswordPrompt } from '@/backup/password-prompt';
 import { ConfigStore } from '@/config/config-store';
 import { DeviceLogin } from '@/connect/device-login';
 import { ShellSession } from '@/shell/shell-session';
@@ -268,6 +270,17 @@ config
     const service = await api.findService(reference);
     const status = await api.revertConfig(service.id, paths.length > 0 ? paths : undefined);
     for (const line of ConfigFileUtil.statusLines(service.name, status)) console.log(line);
+  });
+
+const backup = program.command('backup').description('Work with downloaded backups');
+
+backup
+  .command('open <file>')
+  .description('Decrypt a downloaded .berth.tar on this computer, without the panel')
+  .option('--out <path>', 'Where to write the plain dump (default: next to the file)')
+  .action(async (file: string, options: { out?: string }) => {
+    const password = process.env.BERTH_BACKUP_PASSWORD ?? (await PasswordPrompt.ask('Backup password: '));
+    console.log(`Wrote ${await OpenBackup.run(file, password, options.out)}`);
   });
 
 program

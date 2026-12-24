@@ -15,9 +15,11 @@ import {
   ServiceState,
   SourceKind,
 } from '@prisma/client';
+import { BACKUP_PROTOCOL_VERSION } from '@berth/protocol';
 import { ServiceRepository } from '../repositories/service.repository';
 import { ServiceMapper } from '../mappers/service.mapper';
 import { ServiceSourceValidator } from '../validators/service-source.validator';
+import { DatabaseConfigValidator } from '../validators/database-config.validator';
 import { ServiceVolumeValidator } from '../validators/service-volume.validator';
 import { DatabaseTemplateFactory } from '../templates/database-template.factory';
 import { AppTemplateFactory } from '../templates/app-template.factory';
@@ -142,6 +144,11 @@ export class ServicesService {
     const input = dto.template
       ? this.buildFromTemplate(user, dto)
       : this.buildFromSource(user, dto);
+
+    // An older agent would ignore them without a word, and they only run on the first start.
+    if (dto.initScripts?.length && this.registry.protocolOf(dto.serverId) < BACKUP_PROTOCOL_VERSION) {
+      throw new BadRequestException('Startup scripts need the server online with an up-to-date agent');
+    }
 
     const strategyConflict = DeployStrategyValidator.conflict({
       strategy: dto.deployStrategy ?? 'rolling',
@@ -667,6 +674,15 @@ export class ServicesService {
       volumePath: generated.volumePath,
       command: generated.command,
       env: this.encryptEnv(generated.env),
+      ...this.databaseConfig(generated.templateKind, dto),
+    };
+  }
+
+  private databaseConfig(kind: string, dto: CreateServiceDto) {
+    const scripts = DatabaseConfigValidator.scripts(kind, dto.initScripts ?? []);
+    return {
+      serverSettings: DatabaseConfigValidator.settings(kind, dto.serverSettings ?? []),
+      initScriptsEncrypted: scripts.length > 0 ? this.cipher.encrypt(JSON.stringify(scripts)) : undefined,
     };
   }
 

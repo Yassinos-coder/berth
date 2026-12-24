@@ -6,6 +6,7 @@ import { ServicesService } from './services/services.service';
 import { ConnectionService } from './services/connection.service';
 import { ReplicaEngineService } from './services/replica-engine.service';
 import { ReplicaAutoscalerService } from './services/replica-autoscaler.service';
+import { DatabaseConfigService } from './services/database-config.service';
 import { ServiceRepository } from './repositories/service.repository';
 import { ServiceMoveService } from './services/service-move.service';
 import { StorageQuotaService } from './services/storage-quota.service';
@@ -34,6 +35,7 @@ import { RegistryCredentialsModule } from '../registry-credentials/registry-cred
     ServiceRepository,
     StorageQuotaService,
     ServiceMoveService,
+    DatabaseConfigService,
   ],
   exports: [ServicesService, ServiceRepository, ReplicaEngineService, StorageQuotaService],
 })

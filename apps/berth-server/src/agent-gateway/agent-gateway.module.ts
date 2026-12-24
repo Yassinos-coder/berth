@@ -22,6 +22,9 @@ import { SourceIntegrationsModule } from '../source-integrations/source-integrat
 import { MetricsModule } from '../metrics/metrics.module';
 
 import { LiveModule } from '../live/live.module';
+import { AgentEvents } from './events/agent-events.service';
+import { AgentRequests } from './requests/agent-requests.service';
+import { TransferService } from './transfer/transfer.service';
 
 @Module({
   imports: [PkiModule, forwardRef(() => GithubAppModule), AuthModule, ActivityModule, NotificationsModule, SourceIntegrationsModule, MetricsModule, LiveModule],
@@ -40,7 +43,10 @@ import { LiveModule } from '../live/live.module';
     ServerHealthService,
     ExecSessionService,
     BrowserExecGateway,
+    AgentEvents,
+    AgentRequests,
+    TransferService,
   ],
-  exports: [AgentRegistry, TelemetryBuffer],
+  exports: [AgentRegistry, TelemetryBuffer, AgentEvents, AgentRequests, TransferService],
 })
 export class AgentGatewayModule {}

@@ -98,3 +98,13 @@ export interface ConnectionDto {
   sftpUrl?: string;
   variables: ConnectionVariable[];
 }
+
+export interface InitScript {
+  name: string;
+  content: string;
+}
+
+export interface DatabaseConfig {
+  supported: boolean;
+  settings: string[];
+}

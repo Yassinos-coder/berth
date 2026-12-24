@@ -9,7 +9,7 @@ use tokio_tungstenite::{
     connect_async_tls_with_config, tungstenite::Message, Connector, MaybeTlsStream, WebSocketStream,
 };
 
-use crate::backup;
+use crate::backup::{self, types::Command as BackupCommand, Backups};
 use crate::cache_cleanup;
 use crate::config::AgentConfig;
 use crate::docker::{AgentResult, DockerReconciler};
@@ -42,6 +42,13 @@ pub async fn run(config: AgentConfig) -> AgentResult<()> {
     let (events_tx, mut events) = mpsc::unbounded_channel::<AgentToPanel>();
     let queue = ReconcileQueue::new(reconciler.clone(), events_tx.clone());
     cache_cleanup::start(reconciler.clone());
+    let backups = Backups::start(
+        config.docker_bin.clone(),
+        std::env::var("BERTH_BACKUP_ROOT")
+            .unwrap_or_else(|_| "/var/lib/berth/backups".to_string())
+            .into(),
+        events_tx.clone(),
+    );
     let shutdown = shutdown_signal();
     tokio::pin!(shutdown);
     let mut backoff = INITIAL_BACKOFF;
@@ -52,7 +59,7 @@ pub async fn run(config: AgentConfig) -> AgentResult<()> {
                 eprintln!("[berth-agent] shutdown signal received");
                 return Ok(());
             }
-            result = session_cycle(&base, &config, &reconciler, &queue, &events_tx, &mut events) => {
+            result = session_cycle(&base, &config, &reconciler, &queue, &backups, &events_tx, &mut events) => {
                 match result {
                     Ok(()) => backoff = INITIAL_BACKOFF,
                     Err(error) => eprintln!("[berth-agent] session ended: {error}"),
@@ -74,6 +81,7 @@ async fn session_cycle(
     config: &AgentConfig,
     reconciler: &DockerReconciler,
     queue: &ReconcileQueue,
+    backups: &Backups,
     events_tx: &mpsc::UnboundedSender<AgentToPanel>,
     events: &mut mpsc::UnboundedReceiver<AgentToPanel>,
 ) -> AgentResult<()> {
@@ -82,7 +90,7 @@ async fn session_cycle(
         enroll::enroll(config).await?;
         eprintln!("[berth-agent] enrolled successfully");
     }
-    connect_and_serve(base, config, reconciler, queue, events_tx, events).await
+    connect_and_serve(base, config, reconciler, queue, backups, events_tx, events).await
 }
 
 async fn connect_and_serve(
@@ -90,6 +98,7 @@ async fn connect_and_serve(
     config: &AgentConfig,
     reconciler: &DockerReconciler,
     queue: &ReconcileQueue,
+    backups: &Backups,
     events_tx: &mpsc::UnboundedSender<AgentToPanel>,
     events: &mut mpsc::UnboundedReceiver<AgentToPanel>,
 ) -> AgentResult<()> {
@@ -117,6 +126,7 @@ async fn connect_and_serve(
         server_specs: collect_server_specs(),
     };
     send_json(&mut sink, &enrolled).await?;
+    backups.report_all();
 
     let (tx, mut rx) = mpsc::channel::<AgentToPanel>(1024);
     let telemetry = Telemetry::new(config.docker_bin.clone(), tx.clone());
@@ -155,10 +165,9 @@ async fn connect_and_serve(
                 if let Err(error) = handle_message(
                     inbound,
                     config,
-                    reconciler,
                     &mut sink,
                     queue,
-                    events_tx,
+                    backups,
                     &exec_manager,
                 )
                 .await
@@ -195,10 +204,9 @@ async fn connect_and_serve(
 async fn handle_message(
     inbound: PanelToAgent,
     config: &AgentConfig,
-    reconciler: &DockerReconciler,
     sink: &mut WsSink,
     queue: &ReconcileQueue,
-    events: &mpsc::UnboundedSender<AgentToPanel>,
+    backups: &Backups,
     exec_manager: &ExecManager,
 ) -> AgentResult<()> {
     match inbound {
@@ -250,72 +258,11 @@ async fn handle_message(
                 "[berth-agent] client certificate renewed; it is used from the next reconnect"
             );
         }
-        PanelToAgent::RunBackup {
-            backup_id,
-            container_name,
-            dump_command,
-            target,
-            object_key,
-            ..
+        PanelToAgent::Backup {
+            request_id,
+            command,
         } => {
-            let (docker_bin, events) = (reconciler.docker_bin().to_string(), events.clone());
-            tokio::spawn(async move {
-                let result = backup::run_backup(
-                    &docker_bin,
-                    &container_name,
-                    &dump_command,
-                    &target,
-                    &object_key,
-                )
-                .await;
-                let event = match result {
-                    Ok(size_bytes) => AgentToPanel::BackupResult {
-                        backup_id,
-                        success: true,
-                        size_bytes: Some(size_bytes),
-                        error: None,
-                    },
-                    Err(error) => AgentToPanel::BackupResult {
-                        backup_id,
-                        success: false,
-                        size_bytes: None,
-                        error: Some(error.to_string()),
-                    },
-                };
-                let _ = events.send(event);
-            });
-        }
-        PanelToAgent::RunRestore {
-            service_id,
-            container_name,
-            restore_command,
-            target,
-            object_key,
-        } => {
-            let (docker_bin, events) = (reconciler.docker_bin().to_string(), events.clone());
-            tokio::spawn(async move {
-                let result = backup::run_restore(
-                    &docker_bin,
-                    &container_name,
-                    &restore_command,
-                    &target,
-                    &object_key,
-                )
-                .await;
-                let event = match result {
-                    Ok(()) => AgentToPanel::RestoreResult {
-                        service_id,
-                        success: true,
-                        error: None,
-                    },
-                    Err(error) => AgentToPanel::RestoreResult {
-                        service_id,
-                        success: false,
-                        error: Some(error.to_string()),
-                    },
-                };
-                let _ = events.send(event);
-            });
+            start_backup_command(config.clone(), backups.clone(), request_id, command);
         }
         PanelToAgent::ExecStart {
             session_id,
@@ -339,6 +286,69 @@ async fn handle_message(
     }
 
     Ok(())
+}
+
+/// Backups run beside the connection: a long restore must not stall the heartbeat.
+fn start_backup_command(
+    config: AgentConfig,
+    backups: Backups,
+    request_id: Option<String>,
+    command: BackupCommand,
+) {
+    tokio::spawn(async move {
+        let result = match command {
+            BackupCommand::Send { backup_id, ticket } => {
+                send_backup(&config, &backups, &backup_id, &ticket).await
+            }
+            BackupCommand::Receive {
+                ticket,
+                backup_id,
+                job,
+                file_name,
+            } => receive_backup(&config, &backups, &ticket, backup_id, *job, file_name).await,
+            other => {
+                let worker = backups.clone();
+                tokio::task::spawn_blocking(move || worker.handle(other))
+                    .await
+                    .unwrap_or_else(|error| Err(error.to_string().into()))
+            }
+        };
+        backups.reply(request_id, result);
+    });
+}
+
+async fn send_backup(
+    config: &AgentConfig,
+    backups: &Backups,
+    backup_id: &str,
+    ticket: &str,
+) -> AgentResult<serde_json::Value> {
+    let base = config.panel_url.as_deref().ok_or("no panel address")?;
+    let (_, path) = backups.file_of(backup_id)?;
+    backup::transfer::send(base, config, ticket, &path).await?;
+    Ok(serde_json::Value::Null)
+}
+
+async fn receive_backup(
+    config: &AgentConfig,
+    backups: &Backups,
+    ticket: &str,
+    backup_id: String,
+    job: backup::types::Job,
+    file_name: String,
+) -> AgentResult<serde_json::Value> {
+    let base = config.panel_url.clone().ok_or("no panel address")?;
+    let work = backups.upload_path()?;
+    let upload = work.path().join("upload");
+    backup::transfer::receive(&base, config, ticket, &upload).await?;
+    let worker = backups.clone();
+    tokio::task::spawn_blocking(move || {
+        let result = worker.import(&job, &backup_id, &file_name, &upload);
+        drop(work);
+        result
+    })
+    .await
+    .unwrap_or_else(|error| Err(error.to_string().into()))
 }
 
 fn launch_self_update() {

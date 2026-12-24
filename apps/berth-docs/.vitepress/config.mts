@@ -43,6 +43,7 @@ export default defineConfig({
           { text: 'Config as code (berth.json)', link: '/guides/config-as-code' },
           { text: 'Domains and HTTPS', link: '/guides/domains-https' },
           { text: 'Databases and templates', link: '/guides/databases-templates' },
+          { text: 'Backups and restore', link: '/guides/backups' },
           { text: 'Several servers', link: '/guides/multi-server' },
           { text: 'Storage', link: '/guides/storage' },
           { text: 'AI advisor', link: '/guides/ai-advisor' },

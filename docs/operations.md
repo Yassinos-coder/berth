@@ -96,17 +96,11 @@ Rotation checklist:
 
 ## Backup and restore
 
-Before a major upgrade or migration:
-1. back up the PostgreSQL data used by the panel
-2. back up any GitHub App configuration and metadata
-3. export critical service env-var values or backup targets
-4. note current server registration and certificate fingerprints
+Backups of databases, volumes and the panel, and how to rebuild a lost server, are in
+[Backups and restore](/guides/backups).
 
-Rollback path:
-- restore the panel database
-- verify server trust and agent enrollment state
-- confirm the agent reconnects and reconciles
-- validate deploy history and service status after restore
+Before a major upgrade or migration, take a backup of Berth and of each database, and download them.
+After a restore, check that the agents reconnect and that services and deploy history look right.
 
 ## Upgrade checklist
 

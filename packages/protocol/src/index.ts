@@ -1,4 +1,6 @@
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
+/** Agents older than this ignore backup and data commands. */
+export const BACKUP_PROTOCOL_VERSION = 3;
 export const MIN_SUPPORTED_AGENT_PROTOCOL = 1;
 
 export interface ReplicaPolicy {
@@ -42,6 +44,8 @@ export interface ServiceSpec {
   registryAuth?: RegistryAuth;
   targetPlatform?: 'linux/amd64' | 'linux/arm64';
   releaseCommand?: string;
+  /** Files a database image runs when its data volume is empty. Omitted when there are none. */
+  initScripts?: { name: string; content: string }[];
 }
 
 export interface EdgeStatEntry {
@@ -64,13 +68,117 @@ export interface RegistryAuth {
   password: string;
 }
 
-export interface BackupTarget {
-  endpoint: string;
-  bucket: string;
-  region?: string;
-  accessKeyId: string;
-  secretAccessKey: string;
+export type BackupEngine = 'postgres' | 'mysql' | 'mariadb' | 'mongo' | 'redis' | 'volume' | 'panel';
+export type BackupFormat = 'native' | 'custom' | 'basebackup';
+export type BackupTrigger = 'manual' | 'schedule' | 'safety' | 'base' | 'import';
+export type BackupRunStatus = 'running' | 'success' | 'failed';
+
+export interface BackupSchedule {
+  every: 'hourly' | 'daily' | 'weekly';
+  hour: number;
+  minute: number;
+  /** 0 is Sunday. */
+  weekday: number;
 }
+
+export interface BackupKeep {
+  daily: number;
+  weekly: number;
+  monthly: number;
+}
+
+export interface BackupDestinationSpec {
+  id: string;
+  name: string;
+  kind: 'sftp' | 's3';
+  host?: string;
+  port?: number;
+  username?: string;
+  path?: string;
+  privateKey?: string;
+  /** The `known_hosts` line accepted when the destination was added. */
+  hostKey?: string;
+  endpoint?: string;
+  bucket?: string;
+  accessKeyId?: string;
+  secretAccessKey?: string;
+}
+
+export interface BackupJob {
+  policyId: string;
+  serviceId: string;
+  serviceName: string;
+  engine: BackupEngine;
+  /** 0 means the engine's usual port. */
+  port: number;
+  containerName: string;
+  schedule?: BackupSchedule;
+  keep: BackupKeep;
+  verify: boolean;
+  continuous: boolean;
+  /** The age public key backups are encrypted to. */
+  recipient: string;
+  /** The matching private key, locked with the backup password. */
+  lockedKey: string;
+  destinations: BackupDestinationSpec[];
+}
+
+export interface BackupCopy {
+  destinationId: string;
+  ok: boolean;
+  error?: string;
+  at: string;
+}
+
+export interface BackupRecord {
+  id: string;
+  policyId?: string;
+  serviceId: string;
+  serviceName: string;
+  engine: BackupEngine;
+  format: BackupFormat;
+  trigger: BackupTrigger;
+  status: BackupRunStatus;
+  startedAt: string;
+  finishedAt?: string;
+  sizeBytes: number;
+  sha256?: string;
+  verified?: boolean;
+  error?: string;
+  copies: BackupCopy[];
+  fileName: string;
+  lockedKey: string;
+}
+
+export interface BackupRestoreTarget {
+  serviceId: string;
+  serviceName: string;
+  containerName: string;
+  engine: BackupEngine;
+  port: number;
+}
+
+export type DataQuery =
+  | { op: 'tables'; database: string }
+  | { op: 'rows'; database: string; schema: string; table: string; offset: number };
+
+export type BackupCommand =
+  | { kind: 'plan'; jobs: BackupJob[] }
+  | { kind: 'run'; job: BackupJob; backupId: string }
+  | {
+      kind: 'restore';
+      backupId: string;
+      /** The unlocked private key. Held in memory for this restore only. */
+      identity: string;
+      target: BackupRestoreTarget;
+      safety: BackupJob | null;
+      pointInTime?: string;
+    }
+  | { kind: 'delete'; backupId: string }
+  | { kind: 'send'; backupId: string; ticket: string }
+  | { kind: 'receive'; ticket: string; backupId: string; job: BackupJob; fileName: string }
+  | { kind: 'testDestination'; destination: BackupDestinationSpec }
+  | { kind: 'query'; containerName: string; engine: BackupEngine; port: number; query: DataQuery };
 
 export type ServiceSource =
   | { kind: 'image'; image: string; tag: string }
@@ -178,23 +286,7 @@ export type PanelToAgent =
   | { type: 'SelfUpdate' }
   | { type: 'RenewCertificate' }
   | { type: 'CertificateIssued'; certPem: string }
-  | {
-      type: 'RunBackup';
-      serviceId: string;
-      backupId: string;
-      containerName: string;
-      dumpCommand: string;
-      target: BackupTarget;
-      objectKey: string;
-    }
-  | {
-      type: 'RunRestore';
-      serviceId: string;
-      containerName: string;
-      restoreCommand: string;
-      target: BackupTarget;
-      objectKey: string;
-    }
+  | { type: 'Backup'; requestId?: string; command: BackupCommand }
   | { type: 'ExecStart'; sessionId: string; containerName: string }
   | { type: 'ExecInput'; sessionId: string; data: string }
   | { type: 'ExecStop'; sessionId: string }
@@ -218,14 +310,9 @@ export type AgentToPanel =
   | { type: 'EdgeStats'; entries: EdgeStatEntry[] }
   | { type: 'HostUsage'; diskUsedGb: number; diskTotalGb: number }
   | { type: 'ReconcileResult'; applied: string[]; failed: FailedApply[]; revisions?: Record<string, string> }
-  | {
-      type: 'BackupResult';
-      backupId: string;
-      success: boolean;
-      sizeBytes?: number;
-      error?: string;
-    }
-  | { type: 'RestoreResult'; serviceId: string; success: boolean; error?: string }
+  | { type: 'BackupRecords'; records: BackupRecord[] }
+  | { type: 'BackupRemoved'; ids: string[] }
+  | { type: 'AgentReply'; requestId: string; ok: boolean; data?: unknown; error?: string }
   | { type: 'ExecOutput'; sessionId: string; data: string }
   | { type: 'ExecExit'; sessionId: string; exitCode: number | null };
 
@@ -243,3 +330,5 @@ export class StorageMath {
 }
 
 export * from './advisor.js';
+
+export * from './backup-file.js';

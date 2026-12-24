@@ -8,6 +8,7 @@ use tokio::process::Command;
 use tokio::sync::{mpsc, Mutex, Semaphore};
 
 use crate::build_engine::{BuildEngine, InstalledBuilders, INSTALL_HINT};
+use crate::initdb::{self, InitScripts};
 use crate::protocol::{
     FailedApply, PanelSites, ProxyRoute, RegistryAuth, RestartPolicy, ServiceSource, ServiceSpec,
     ServiceState,
@@ -77,10 +78,6 @@ impl DockerReconciler {
             builds: Arc::new(Semaphore::new(max_parallel_builds())),
             setup: Arc::new(Mutex::new(())),
         }
-    }
-
-    pub fn docker_bin(&self) -> &str {
-        &self.docker_bin
     }
 
     /// The server-wide half of a reconcile: repairs what an interrupted agent
@@ -649,6 +646,9 @@ impl DockerReconciler {
                 removed = true;
             }
         }
+        if removed {
+            InitScripts::remove(&InitScripts::root(), service_id)?;
+        }
 
         Ok(removed)
     }
@@ -953,6 +953,13 @@ impl DockerReconciler {
         for (volume, actual_name) in spec.volumes.iter().zip(&mounted_volumes) {
             args.push("-v".to_string());
             args.push(format!("{actual_name}:{}", volume.mount_path));
+        }
+
+        if !spec.init_scripts.is_empty() {
+            let root = InitScripts::root();
+            let folder = InitScripts::write(&root, &spec.id, &spec.init_scripts)?;
+            args.push("-v".to_string());
+            args.push(format!("{}:{}:ro", folder.display(), initdb::MOUNT_PATH));
         }
 
         for port in &spec.ports {
@@ -2475,6 +2482,17 @@ mod release_command_tests {
             base[key] = value.clone();
         }
         serde_json::from_value(base).expect("valid spec")
+    }
+
+    #[test]
+    fn startup_scripts_change_the_hash_only_when_there_are_some() {
+        let plain = spec(serde_json::json!({}));
+        let empty = spec(serde_json::json!({ "initScripts": [] }));
+        let scripted =
+            spec(serde_json::json!({ "initScripts": [{ "name": "a.sql", "content": "x" }] }));
+
+        assert_eq!(spec_hash(&plain).unwrap(), spec_hash(&empty).unwrap());
+        assert_ne!(spec_hash(&plain).unwrap(), spec_hash(&scripted).unwrap());
     }
 
     #[test]

@@ -24,6 +24,8 @@ export interface CreateServicePayload {
   publicNetworking?: boolean;
   environmentId?: string;
   env?: { key: string; value: string; isSecret?: boolean }[];
+  serverSettings?: string[];
+  initScripts?: { name: string; content: string }[];
 }
 
 export interface UpdateServicePayload {
@@ -108,6 +110,14 @@ class ServicesService extends BaseApiClient {
 
   getEnv(id: string): Promise<EnvVar[]> {
     return this.get<EnvVar[]>(`/${id}/env`);
+  }
+
+  serverSettings(id: string): Promise<{ supported: boolean; settings: string[] }> {
+    return this.get(`/${id}/server-settings`);
+  }
+
+  saveServerSettings(id: string, settings: string[]): Promise<{ supported: boolean; settings: string[] }> {
+    return this.request(`/${id}/server-settings`, { method: 'PUT', body: JSON.stringify({ settings }) });
   }
 
   setEnv(id: string, env: EnvVar[]): Promise<EnvVar[]> {
