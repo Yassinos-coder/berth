@@ -503,6 +503,7 @@ model Service {
   edgeSamples        EdgeSample[]
 
   uptimeDays ServiceUptimeDay[]
+  uptimeChecks ServiceUptimeCheck[]
 
   @@index([orgId])
   @@index([serverId])
@@ -607,6 +608,24 @@ model StatusIncidentUpdate {
   incident StatusIncident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
 
   @@index([incidentId, createdAt])
+}
+
+enum UptimeHealth {
+  operational
+  degraded
+  outage
+}
+
+/// What each minute's check saw, kept for a day: the rectangles on a status page.
+model ServiceUptimeCheck {
+  serviceId String
+  at        DateTime
+  health    UptimeHealth
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([serviceId, at])
+  @@index([at])
 }
 
 /// One row per service per UTC day, counted a minute at a time, kept 90 days.

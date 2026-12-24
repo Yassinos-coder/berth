@@ -21,19 +21,33 @@ export class UptimeRepository {
     return this.prisma.serviceUptimeDay.findMany({ where: { serviceId: { in: serviceIds }, day: { gte: since } } });
   }
 
-  async record(day: Date, samples: UptimeSample[]): Promise<void> {
-    await this.prisma.$transaction(
-      samples.map(({ serviceId, up }) =>
-        this.prisma.serviceUptimeDay.upsert({
+  async checks(serviceId: string, take: number) {
+    const latest = await this.prisma.serviceUptimeCheck.findMany({
+      where: { serviceId },
+      orderBy: { at: 'desc' },
+      take,
+      select: { at: true, health: true },
+    });
+    return latest.reverse();
+  }
+
+  /** Writes the minute's check and counts it into the day. Only full health counts as up. */
+  async record(at: Date, day: Date, samples: UptimeSample[]): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.serviceUptimeCheck.createMany({ data: samples.map((sample) => ({ ...sample, at })) }),
+      ...samples.map(({ serviceId, health }) => {
+        const up = health === 'operational';
+        return this.prisma.serviceUptimeDay.upsert({
           where: { serviceId_day: { serviceId, day } },
           create: { serviceId, day, upMinutes: up ? 1 : 0, downMinutes: up ? 0 : 1 },
           update: up ? { upMinutes: { increment: 1 } } : { downMinutes: { increment: 1 } },
-        }),
-      ),
-    );
+        });
+      }),
+    ]);
   }
 
-  async prune(before: Date): Promise<void> {
-    await this.prisma.serviceUptimeDay.deleteMany({ where: { day: { lt: before } } });
+  async prune(daysBefore: Date, checksBefore: Date): Promise<void> {
+    await this.prisma.serviceUptimeDay.deleteMany({ where: { day: { lt: daysBefore } } });
+    await this.prisma.serviceUptimeCheck.deleteMany({ where: { at: { lt: checksBefore } } });
   }
 }

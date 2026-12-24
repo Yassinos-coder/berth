@@ -120,7 +120,7 @@ describe('IncidentsService', () => {
 
 describe('PublicStatusService', () => {
   const incidents = { listPublic: vi.fn() };
-  const uptime = { history: vi.fn() };
+  const uptime = { history: vi.fn(), checks: vi.fn() };
   const publicService = () => new PublicStatusService(pages as never, incidents as never, uptime as never);
 
   it('shows the public name in place of the internal one', async () => {
@@ -128,6 +128,7 @@ describe('PublicStatusService', () => {
     pages.services.mockResolvedValue([{ id: 's1', name: 'prod-api-v2', state: 'running', server: { status: 'online' } }]);
     incidents.listPublic.mockResolvedValue([]);
     uptime.history.mockResolvedValue([]);
+    uptime.checks.mockResolvedValue([{ at: new Date('2026-12-24T10:00:00Z'), health: 'degraded' }]);
 
     const view = await publicService().byHost('Status.Acme.com:443');
 
@@ -135,6 +136,7 @@ describe('PublicStatusService', () => {
     expect(view.services[0].name).toBe('API');
     expect(JSON.stringify(view)).not.toContain('prod-api-v2');
     expect(view.overall).toBe('operational');
+    expect(view.services[0].checks).toEqual([{ at: '2026-12-24T10:00:00.000Z', health: 'degraded' }]);
   });
 
   it('is not found for an unknown domain', async () => {

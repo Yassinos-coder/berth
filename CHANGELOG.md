@@ -5,10 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.32.1] - 2026-12-24
+## [0.33.0] - 2026-12-24
 
 ### Added
-- Status page: point at (or tap) a day in the uptime bars to see what happened, coloured green, yellow or red by how serious it was.
+- Status page: every check (one a minute) adds a rectangle, coloured green, yellow or red; point at or tap one to see what it saw.
 
 ### Fixed
 - The status page on a custom domain shows the favicon set in Branding.

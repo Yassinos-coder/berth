@@ -32,11 +32,17 @@ export interface PublicIncident extends IncidentBase {
   serviceIds: string[] | null;
 }
 
+export interface UptimeCheck {
+  at: string;
+  health: ServiceHealth;
+}
+
 export interface PublicService {
   id: string;
   name: string;
   health: ServiceHealth;
-  uptime: { percent: number | null; days: { day: string; percent: number | null }[] };
+  uptimePercent: number | null;
+  checks: UptimeCheck[];
 }
 
 export interface PublicStatusData {

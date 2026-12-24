@@ -82,17 +82,21 @@ test.describe('public status page', () => {
     await page.goto('/status/harbour');
 
     await expect(page.getByRole('heading', { name: 'Some systems are having problems' })).toBeVisible();
-    await expect(page.getByRole('group', { name: /Website, last 90 days/ })).toBeVisible();
+    await expect(page.getByRole('group', { name: /Website, last 48 checks/ })).toBeVisible();
     await expect(page.getByText('Checkout is slow')).toBeVisible();
   });
 
-  test('tells what happened on the day under the pointer', async ({ page }) => {
+  test('tells what each check saw under the pointer', async ({ page }) => {
     await mockApi(page, { authenticated: false });
     await page.goto('/status/harbour');
-    const bars = page.getByRole('group', { name: /Website, last 90 days/ });
+    const bars = page.getByRole('group', { name: /Website, last 48 checks/ });
     const box = (await bars.boundingBox())!;
 
-    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2);
+    // 60 slots, 48 checks: the first fifth of the row is still empty.
+    await page.mouse.move(box.x + 1, box.y + box.height / 2);
+    await expect(page.getByRole('tooltip')).toContainText('Not checked yet');
+
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2);
     await expect(page.getByRole('tooltip')).toContainText('All good, no incidents');
 
     await page.mouse.move(box.x + box.width - 1, box.y + box.height / 2);

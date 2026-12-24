@@ -3,17 +3,6 @@ import type { IncidentImpact, IncidentStatus } from '@prisma/client';
 export type ServiceHealth = 'operational' | 'degraded' | 'outage';
 export type OverallHealth = ServiceHealth | 'maintenance';
 
-export interface UptimeDay {
-  day: string;
-  /** Null when nothing was measured that day. */
-  percent: number | null;
-}
-
-export interface UptimeHistory {
-  percent: number | null;
-  days: UptimeDay[];
-}
-
 export interface UptimeRow {
   day: Date;
   upMinutes: number;
@@ -22,7 +11,12 @@ export interface UptimeRow {
 
 export interface UptimeSample {
   serviceId: string;
-  up: boolean;
+  health: ServiceHealth;
+}
+
+export interface UptimeCheckDto {
+  at: string;
+  health: ServiceHealth;
 }
 
 export interface IncidentUpdateDto {
@@ -60,7 +54,10 @@ export interface PublicServiceDto {
   id: string;
   name: string;
   health: ServiceHealth;
-  uptime: UptimeHistory;
+  /** Over the last 90 days; null before anything was measured. */
+  uptimePercent: number | null;
+  /** The latest checks, oldest first. */
+  checks: UptimeCheckDto[];
 }
 
 export interface PublicIncidentDto {

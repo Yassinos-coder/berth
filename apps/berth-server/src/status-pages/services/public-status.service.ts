@@ -8,6 +8,9 @@ import { ServiceHealthUtil } from '../utils/service-health.util';
 import { UptimeUtil } from '../utils/uptime.util';
 import type { PublicStatusDto } from '../interfaces';
 
+/** One check a minute, so the page shows the last hour. */
+const CHECKS_SHOWN = 60;
+
 /** What anyone on the internet may read: no ids of pages or orgs, no internal service names that were renamed. */
 @Injectable()
 export class PublicStatusService {
@@ -29,13 +32,15 @@ export class PublicStatusService {
   private async view(page: StatusPage | null): Promise<PublicStatusDto> {
     if (!page) throw new NotFoundException('Status page not found');
     const now = new Date();
-    const [services, rows, incidents] = await Promise.all([
+    const [services, rows, checks, incidents] = await Promise.all([
       this.pages.services(page.orgId, page.serviceIds),
       this.uptime.history(page.serviceIds, UptimeUtil.firstDay(now)),
+      Promise.all(page.serviceIds.map(async (id) => [id, await this.uptime.checks(id, CHECKS_SHOWN)] as const)),
       this.incidents.listPublic(page.id, UptimeUtil.firstDay(now)),
     ]);
     const names = StatusPageMapper.toDto(page).serviceNames;
     const byId = new Map(services.map((service) => [service.id, service]));
+    const checksById = new Map(checks);
     const shown = page.serviceIds.flatMap((id) => {
       const service = byId.get(id);
       if (!service) return [];
@@ -43,7 +48,8 @@ export class PublicStatusService {
         id,
         name: names[id] ?? service.name,
         health: ServiceHealthUtil.of(service.state, service.server.status),
-        uptime: UptimeUtil.history(rows.filter((row) => row.serviceId === id), now),
+        uptimePercent: UptimeUtil.percent(rows.filter((row) => row.serviceId === id)),
+        checks: (checksById.get(id) ?? []).map((check) => ({ at: check.at.toISOString(), health: check.health })),
       };
     });
     const label = new Map(shown.map((service) => [service.id, service.name]));

@@ -7,7 +7,7 @@ import { useBranding, useBrandingIcon } from '@/hooks/useBranding';
 import { cn } from '@/lib/utils';
 import type { PublicIncident, PublicStatusData } from '@/interfaces/status';
 
-const REFRESH_MS = 30_000;
+const REFRESH_MS = 15_000;
 const LISTED_MS = 30 * 86_400_000;
 const SHELL = 'mx-auto w-full max-w-3xl px-4 sm:px-6';
 

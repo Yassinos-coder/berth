@@ -1,11 +1,12 @@
 import { useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { UptimeDayUtil, type DayLevel } from '@/features/status/uptimeDay';
+import { UptimeCheckUtil, type CheckLevel } from '@/features/status/uptimeCheck';
 import { cn } from '@/lib/utils';
-import type { PublicIncident, PublicService } from '@/interfaces/status';
+import type { PublicIncident, PublicService, ServiceHealth, UptimeCheck } from '@/interfaces/status';
 
-const DATE = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const TIME = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const SLOTS = 60;
 
-const LEVEL: Record<DayLevel, { bar: string; border: string }> = {
+const LEVEL: Record<CheckLevel, { bar: string; border: string }> = {
   none: { bar: 'bg-muted', border: 'border-border' },
   good: { bar: 'bg-success', border: 'border-success' },
   warning: { bar: 'bg-caution', border: 'border-caution' },
@@ -17,22 +18,24 @@ interface UptimeBarsProps {
   incidents: PublicIncident[];
 }
 
-/** One bar per day, oldest on the left. Pointing at a day, or arrowing to it, tells what happened. */
+/** One rectangle per check, newest on the right. Pointing at one, or arrowing to it, tells what it saw. */
 export function UptimeBars({ service, incidents }: UptimeBarsProps) {
-  const { days, percent } = service.uptime;
   const [active, setActive] = useState<number | null>(null);
-  const summary = percent === null ? 'No history yet' : `${percent}% uptime`;
-  const perDay = days.map(({ day, percent }) => {
-    const found = UptimeDayUtil.incidentsOn(day, service.id, incidents);
-    return { day, percent, incidents: found, level: UptimeDayUtil.level(percent, found) };
+  const summary = service.uptimePercent === null ? 'No history yet' : `${service.uptimePercent}% uptime over 90 days`;
+  const checks = service.checks.slice(-SLOTS);
+  // Empty slots on the left until there are enough checks to fill the row.
+  const slots = Array.from({ length: SLOTS }, (_, index) => {
+    const check = checks[index - (SLOTS - checks.length)];
+    const found = check ? UptimeCheckUtil.incidentsAt(check.at, service.id, incidents) : [];
+    return { check, incidents: found, level: UptimeCheckUtil.level(check?.health, found) };
   });
-  const shown = active === null ? null : perDay[active];
+  const shown = active === null ? null : slots[active];
 
   // By position, not by bar: a bar is only a few pixels wide on a phone.
   const point = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
-    const index = Math.floor(((event.clientX - box.left) / box.width) * days.length);
-    setActive(Math.min(days.length - 1, Math.max(0, index)));
+    const index = Math.floor(((event.clientX - box.left) / box.width) * SLOTS);
+    setActive(Math.min(SLOTS - 1, Math.max(0, index)));
   };
 
   const step = (event: KeyboardEvent) => {
@@ -40,11 +43,11 @@ export function UptimeBars({ service, incidents }: UptimeBarsProps) {
     const by = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
     if (!by) return;
     event.preventDefault();
-    setActive((current) => Math.min(days.length - 1, Math.max(0, (current ?? days.length - 1) + by)));
+    setActive((current) => Math.min(SLOTS - 1, Math.max(0, (current ?? SLOTS - 1) + by)));
   };
 
   // The bubble leans with its position, so it never leaves the card at either end.
-  const at = active === null ? 0 : ((active + 0.5) / days.length) * 100;
+  const at = active === null ? 0 : ((active + 0.5) / SLOTS) * 100;
 
   return (
     <div>
@@ -58,7 +61,7 @@ export function UptimeBars({ service, incidents }: UptimeBarsProps) {
             )}
             style={{ left: `${at}%`, transform: `translateX(-${at}%)` }}
           >
-            <DayDetail day={shown.day} percent={shown.percent} level={shown.level} incidents={shown.incidents} />
+            <CheckDetail check={shown.check} level={shown.level} incidents={shown.incidents} />
           </div>
         ) : null}
         {shown ? (
@@ -71,7 +74,7 @@ export function UptimeBars({ service, incidents }: UptimeBarsProps) {
         <div
           role="group"
           tabIndex={0}
-          aria-label={`${service.name}, last ${days.length} days: ${summary}. Use the arrow keys to read a day.`}
+          aria-label={`${service.name}, last ${checks.length} checks: ${summary}. Use the arrow keys to read a check.`}
           className="focus-visible:ring-ring/50 flex h-8 touch-pan-y gap-px rounded-sm outline-none focus-visible:ring-[3px]"
           onPointerMove={point}
           onPointerDown={point}
@@ -79,46 +82,53 @@ export function UptimeBars({ service, incidents }: UptimeBarsProps) {
           onBlur={() => setActive(null)}
           onKeyDown={step}
         >
-          {perDay.map(({ day, level }, index) => (
+          {slots.map(({ check, level }, index) => (
             <span
-              key={day}
+              // Keyed by time, so a rectangle keeps its identity as newer checks push it left.
+              key={check?.at ?? `empty-${index}`}
               data-level={level}
               className={cn(
                 'min-w-0 flex-1 rounded-[2px] transition-transform duration-150 ease-out motion-reduce:transition-none',
                 LEVEL[level].bar,
-                index === active && 'z-10 scale-x-[1.8] scale-y-[1.35]',
+                check && 'animate-in fade-in-0 slide-in-from-right-1 duration-300 motion-reduce:animate-none',
+                index === active && 'z-10 scale-x-[1.6] scale-y-[1.35]',
               )}
             />
           ))}
         </div>
       </div>
       <div className="text-muted-foreground mt-1.5 flex justify-between gap-3 text-xs tabular-nums">
-        <span>{days.length} days ago</span>
+        <span>{checks.length ? TIME.format(new Date(checks[0].at)) : 'No checks yet'}</span>
         <span>{summary}</span>
-        <span>Today</span>
+        <span>Now</span>
       </div>
     </div>
   );
 }
 
-interface DayDetailProps {
-  day: string;
-  percent: number | null;
-  level: DayLevel;
+interface CheckDetailProps {
+  check?: UptimeCheck;
+  level: CheckLevel;
   incidents: PublicIncident[];
 }
 
-function DayDetail({ day, percent, level, incidents }: DayDetailProps) {
-  const quiet = level === 'none' ? 'No data for this day' : level === 'good' ? 'All good, no incidents' : 'Some downtime, nothing reported';
+const QUIET: Record<ServiceHealth, string> = {
+  operational: 'All good, no incidents',
+  degraded: 'Degraded, nothing reported',
+  outage: 'Down, nothing reported',
+};
+
+function CheckDetail({ check, level, incidents }: CheckDetailProps) {
+  if (!check) return <p className="text-muted-foreground text-sm">Not checked yet</p>;
 
   return (
     <div className="space-y-1.5 text-left">
-      <p className="text-muted-foreground text-xs">{DATE.format(new Date(day))}</p>
+      <p className="text-muted-foreground text-xs tabular-nums">{TIME.format(new Date(check.at))}</p>
       {incidents.length ? (
         <ul className="space-y-1">
           {incidents.map((incident) => (
             <li key={incident.id} className="flex items-start gap-2 text-sm font-medium">
-              <Dot level={UptimeDayUtil.impactLevel(incident.impact)} />
+              <Dot level={UptimeCheckUtil.impactLevel(incident.impact)} />
               <span className="min-w-0 break-words">{incident.title}</span>
             </li>
           ))}
@@ -126,14 +136,13 @@ function DayDetail({ day, percent, level, incidents }: DayDetailProps) {
       ) : (
         <p className="flex items-start gap-2 text-sm font-medium">
           <Dot level={level} />
-          {quiet}
+          {QUIET[check.health]}
         </p>
       )}
-      {percent === null ? null : <p className="text-muted-foreground text-xs tabular-nums">{percent}% uptime</p>}
     </div>
   );
 }
 
-function Dot({ level }: { level: DayLevel }) {
+function Dot({ level }: { level: CheckLevel }) {
   return <span aria-hidden="true" className={cn('mt-1.5 size-2 shrink-0 rounded-full', LEVEL[level].bar)} />;
 }

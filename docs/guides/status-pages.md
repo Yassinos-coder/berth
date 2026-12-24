@@ -24,8 +24,8 @@ Open **Incidents** in the sidebar and choose **Report incident** (owners, admins
 
 Post updates as you learn more. An update with the status **Resolved** closes the incident. The page shows open incidents and those resolved in the last 30 days. Deleting an incident (owners and admins) removes it and its history.
 
-## Uptime history
+## Checks and uptime history
 
-Point at a day, tap it, or focus the bars and use the arrow keys to read it. A day is green with no incident, yellow for a minor incident or maintenance, red for a major or critical one. Measured downtime counts too: yellow below 100%, red below 99%.
+Each service on a published page is checked once a minute. Every check adds a rectangle on the right of the service's row, which shows the last 60. Point at one, tap it, or focus the row and use the arrow keys to read it. A rectangle is green when all was well, yellow for a degraded service, a minor incident or maintenance, and red for an outage or a major or critical incident.
 
-Each service on a published page is checked once a minute and the result is kept per day (UTC) for 90 days. History starts when the service is first added to a page. A redeploy does not count as downtime; a crashed, stopped or unhealthy service, or an offline server, does.
+The percentage beside the row covers 90 days, kept per day (UTC). History starts when the service is first added to a page. A redeploy does not count as downtime; a crashed, stopped or unhealthy service, or an offline server, does.

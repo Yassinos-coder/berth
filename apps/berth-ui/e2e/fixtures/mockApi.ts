@@ -310,21 +310,20 @@ export const INCIDENT = {
   ],
 };
 
-const history = (bad: Record<number, number>) => ({
-  percent: 99.98,
-  days: Array.from({ length: 90 }, (_, index) => ({
-    day: new Date(Date.UTC(2026, 8, 26) + index * 86_400_000).toISOString().slice(0, 10),
-    percent: index < 12 ? null : (bad[index] ?? 100),
-  })),
-});
+// The last hour of checks, ending at 09:40: the minor incident opened at 09:10.
+const checks = (bad: Record<number, string>) =>
+  Array.from({ length: 48 }, (_, index) => ({
+    at: new Date(Date.UTC(2026, 11, 24, 8, 53 + index)).toISOString(),
+    health: bad[index] ?? 'operational',
+  }));
 
 export const PUBLIC_STATUS = {
   title: 'Harbour status',
   description: 'Live state of our website and API.',
   overall: 'degraded',
   services: [
-    { id: 'svc-web', name: 'Website', health: 'degraded', uptime: history({ 61: 99.4, 89: 97.1 }) },
-    { id: 'svc-db', name: 'Orders database', health: 'operational', uptime: history({ 40: 92 }) },
+    { id: 'svc-web', name: 'Website', health: 'degraded', uptimePercent: 99.98, checks: checks({ 46: 'degraded', 47: 'degraded' }) },
+    { id: 'svc-db', name: 'Orders database', health: 'operational', uptimePercent: 99.98, checks: checks({ 9: 'outage' }) },
   ],
   incidents: [
     { ...INCIDENT, services: ['Website'], serviceIds: ['svc-web'] },
