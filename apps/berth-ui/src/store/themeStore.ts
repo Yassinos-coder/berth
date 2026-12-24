@@ -10,8 +10,8 @@ interface ThemeState {
 }
 
 const THEME_COLOR: Record<Theme, string> = {
-  dark: '#14171d',
-  light: '#fbfbfc',
+  dark: '#0B1620',
+  light: '#EEF3F6',
 };
 
 function applyThemeClass(theme: Theme) {

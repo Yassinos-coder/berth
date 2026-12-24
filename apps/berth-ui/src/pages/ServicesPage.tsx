@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Boxes, Plus } from 'lucide-react';
+import * as m from 'motion/react-m';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { QueryBoundary } from '@/components/shared/QueryBoundary';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -86,9 +87,12 @@ export function ServicesPage() {
   const filtering = Boolean(query) || kind !== 'all' || environmentFilter !== 'all';
 
   const renderCards = (items: typeof filtered) => (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div className="stagger grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
       {items.map((svc) => (
-        <ServiceCard key={svc.id} service={svc} hosts={hostsByService.get(svc.id)} />
+        // Cards glide to their new place when a filter or a status changes the order.
+        <m.div key={svc.id} layout="position" className="grid">
+          <ServiceCard service={svc} hosts={hostsByService.get(svc.id)} />
+        </m.div>
       ))}
     </div>
   );

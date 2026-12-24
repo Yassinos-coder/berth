@@ -138,6 +138,8 @@ test.describe('first-run setup', () => {
 
     await page.getByLabel('Setup key').fill('7f3a-91c2-d84e-0b6f');
     await page.getByRole('button', { name: 'Continue' }).click();
+    // Wait for the storage step: a click that lands before it just repeats the first one.
+    await expect(page.getByRole('heading', { name: 'Choose your storage' })).toBeVisible();
     await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByRole('button', { name: 'Create account' }).click();
 

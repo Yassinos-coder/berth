@@ -1,4 +1,4 @@
-﻿import {
+import {
   useCallback,
   useDeferredValue,
   useEffect,
@@ -224,7 +224,7 @@ export function LogViewer({
         role="log"
         aria-label="Container log output"
         tabIndex={0}
-        className="focus-visible:ring-ring/40 h-[460px] overflow-auto overscroll-contain rounded-lg border border-white/10 bg-[oklch(0.115_0.012_250)] font-mono text-[13px] leading-5 shadow-inner outline-none focus-visible:ring-[3px]"
+        className="focus-visible:ring-ring/40 h-[460px] overflow-auto overscroll-contain rounded-lg border border-white/10 bg-[#081119] font-mono text-[13px] leading-5 shadow-inner outline-none focus-visible:ring-[3px]"
       >
         {rows.length === 0 ? (
           <p className="text-muted-foreground p-4">Waiting for log output…</p>

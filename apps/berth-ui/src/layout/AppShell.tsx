@@ -1,4 +1,6 @@
-import { Outlet } from 'react-router-dom';
+import { Suspense } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useLiveUpdates } from '@/hooks/useLive';
 import { Sidebar } from '@/layout/Sidebar';
 import { Topbar } from '@/layout/Topbar';
@@ -10,6 +12,7 @@ import { CommandPalette } from '@/features/command-palette/components/CommandPal
 export function AppShell() {
   useLiveUpdates();
   useBrowserNotifier();
+  const { pathname } = useLocation();
   return (
     <div className="bg-background flex min-h-screen">
       <a
@@ -30,7 +33,11 @@ export function AppShell() {
           <div className="mb-6 empty:hidden">
             <NotificationPrompt />
           </div>
-          <Outlet />
+          <Suspense fallback={<Skeleton className="h-36" />}>
+            <div key={pathname} className="page-enter">
+              <Outlet />
+            </div>
+          </Suspense>
         </main>
         <Footer />
       </div>

@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { useRenameService } from '@/hooks/useServicesMutations';
 import { cn } from '@/lib/utils';
@@ -45,7 +45,7 @@ export function EditableServiceName({
             setEditing(false);
           }
         }}
-        className="border-primary focus-visible:ring-ring/40 w-full max-w-sm rounded-sm border-b bg-transparent text-2xl font-semibold tracking-tight outline-none focus-visible:ring-[3px]"
+        className="border-primary focus-visible:ring-ring/40 w-full max-w-sm rounded-sm border-b bg-transparent outline-none focus-visible:ring-[3px]"
       />
     );
   }
@@ -57,7 +57,7 @@ export function EditableServiceName({
       title="Click to rename"
       aria-label={`Rename ${name}`}
       className={cn(
-        'group focus-visible:ring-ring/40 inline-flex items-center gap-2 rounded-sm text-2xl font-semibold tracking-tight outline-none focus-visible:ring-[3px]',
+        'group focus-visible:ring-ring/40 inline-flex items-center gap-2 rounded-sm outline-none focus-visible:ring-[3px]',
         rename.isPending && 'opacity-60',
       )}
     >

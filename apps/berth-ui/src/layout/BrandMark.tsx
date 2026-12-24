@@ -1,4 +1,4 @@
-﻿import { cn } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 function CleatMark({ className }: { className?: string }) {
   return (
@@ -33,8 +33,8 @@ export function BrandMark({
       </div>
       {!collapsed ? (
         <div className="leading-none">
-          <span className="text-[15px] font-semibold tracking-tight">
-            Berth
+          <span className="font-display text-xl font-bold tracking-tight">
+            berth
           </span>
         </div>
       ) : null}

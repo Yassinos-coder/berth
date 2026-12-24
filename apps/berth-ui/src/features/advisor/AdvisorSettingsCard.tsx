@@ -55,7 +55,7 @@ export function AdvisorSettingsCard({ canManage }: { canManage: boolean }) {
         ) : null}
         {test.data ? (
           <p
-            className={test.data.ok ? 'text-xs text-emerald-600' : 'text-destructive text-xs'}
+            className={test.data.ok ? 'text-success text-xs' : 'text-destructive text-xs'}
             role="status"
           >
             {test.data.message}

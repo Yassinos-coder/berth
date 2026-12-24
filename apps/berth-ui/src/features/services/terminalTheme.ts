@@ -4,10 +4,10 @@ export const TERMINAL_FONT_FAMILY =
   "'JetBrains Mono', 'Cascadia Mono', 'SF Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace";
 
 export const TERMINAL_THEME: ITheme = {
-  background: '#0b0d12',
+  background: '#081119',
   foreground: '#e6e8ee',
-  cursor: '#22b8cf',
-  cursorAccent: '#0b0d12',
+  cursor: '#F2B54A',
+  cursorAccent: '#081119',
   selectionBackground: 'rgba(34, 184, 207, 0.35)',
   black: '#1a1d26',
   red: '#ff6b6b',

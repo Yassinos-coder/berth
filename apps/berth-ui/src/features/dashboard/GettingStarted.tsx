@@ -56,7 +56,7 @@ export function GettingStarted() {
 
   return (
     <Card aria-labelledby="getting-started-title">
-      <CardHeader className="flex-row items-start justify-between gap-4">
+      <CardHeader className="flex flex-row items-start justify-between gap-4">
         <div className="space-y-1">
           <CardTitle id="getting-started-title" className="text-base">
             Get started with Berth

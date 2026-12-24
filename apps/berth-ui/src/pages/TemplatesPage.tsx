@@ -1,7 +1,6 @@
-﻿import { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import * as Icons from 'lucide-react';
-import { LayoutTemplate, type LucideIcon } from 'lucide-react';
+import { Activity, BarChart3, BookOpen, Bookmark, Box, Database, DatabaseZap, Eye, GitBranch, Globe, KeyRound, LayoutTemplate, Leaf, LineChart, Mail, Package, PenTool, Rabbit, StickyNote, Table2, Workflow, Zap, type LucideIcon } from 'lucide-react';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { QueryBoundary } from '@/components/shared/QueryBoundary';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -13,16 +12,39 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useTemplates } from '@/hooks/useTemplatesQueries';
 import type { Template } from '@/interfaces';
 
+// Named one by one: importing the whole icon set would put 700 KB in this page.
+const TEMPLATE_ICONS: Record<string, LucideIcon> = {
+  Activity,
+  BarChart3,
+  BookOpen,
+  Bookmark,
+  Box,
+  Database,
+  DatabaseZap,
+  Eye,
+  GitBranch,
+  Globe,
+  KeyRound,
+  Leaf,
+  LineChart,
+  Mail,
+  PenTool,
+  Rabbit,
+  StickyNote,
+  Table2,
+  Workflow,
+  Zap,
+};
+
 function TemplateIcon({ name }: { name: string }) {
-  const Icon = (Icons[name as keyof typeof Icons] ??
-    Icons.Package) as LucideIcon;
+  const Icon = TEMPLATE_ICONS[name] ?? Package;
   return <Icon className="size-5" aria-hidden="true" />;
 }
 
 function TemplateCard({ template }: { template: Template }) {
   return (
     <Link to={`/services/new?template=${template.id}`} className="group block">
-      <Card className="hover:border-primary/40 h-full transition-colors">
+      <Card className="hover:border-primary/50 h-full transition-[border-color,translate] duration-200 hover:-translate-y-0.5">
         <CardContent className="space-y-3">
           <div className="flex items-center justify-between">
             <span

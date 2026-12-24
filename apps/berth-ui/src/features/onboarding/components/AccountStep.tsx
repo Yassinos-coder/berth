@@ -27,7 +27,10 @@ export function AccountStep({ form, setupKeyRequired }: AccountStepProps) {
             spellCheck={false}
             aria-invalid={Boolean(errors.setupKey)}
             aria-describedby="setupKey-help"
-            {...register('setupKey')}
+            {...register('setupKey', {
+              // Cleared on typing: a message that vanishes on blur shifts the button mid-click.
+              onChange: () => form.clearErrors('setupKey'),
+            })}
           />
           {errors.setupKey ? <p className="text-destructive text-xs">{errors.setupKey.message}</p> : null}
           <p id="setupKey-help" className="text-muted-foreground text-xs">

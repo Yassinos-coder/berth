@@ -1,4 +1,4 @@
-﻿import { Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Cpu, ExternalLink, GitPullRequest, Gauge, Globe, MemoryStick, Server } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { ServiceStateBadge } from '@/components/shared/StatusBadge';
@@ -35,15 +35,13 @@ export function ServiceCard({
         : [];
 
   return (
-    <div className="group block">
-      <Card className="hover:border-primary/40 relative gap-4 p-5 transition-colors">
+    <div className="group grid">
+      <Card className="hover:border-primary/50 relative gap-4 p-5 transition-[border-color,translate] duration-200 hover:-translate-y-0.5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-lg">
-              <Icon className="size-4.5" aria-hidden="true" />
-            </span>
+            <Icon className="text-muted-foreground size-5 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="group-hover:text-primary truncate font-medium transition-colors">
+              <p className="group-hover:text-primary font-display truncate text-lg font-semibold transition-colors">
                 <Link
                   to={`/services/${service.id}`}
                   className="focus-visible:after:ring-ring/50 outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-[3px]"
@@ -83,6 +81,10 @@ export function ServiceCard({
             </Badge>
           ) : null}
         </p>
+
+        {service.activeDeployment === 'building' || service.activeDeployment === 'deploying' ? (
+          <div className="bg-muted working-bar h-1 overflow-hidden rounded-full" aria-hidden="true" />
+        ) : null}
 
         {shownDomains.length > 0 ? (
           <div className="flex flex-col gap-0.5">
@@ -124,7 +126,7 @@ export function ServiceCard({
           </Tooltip>
         ) : null}
 
-        <div className="border-border/60 text-muted-foreground flex items-center gap-4 border-t pt-3 text-xs">
+        <div className="border-border/60 text-muted-foreground mt-auto flex items-center gap-4 border-t pt-3 font-mono text-xs">
           <span className="inline-flex items-center gap-1">
             <Server className="size-3.5" aria-hidden="true" />
             {service.serverName}

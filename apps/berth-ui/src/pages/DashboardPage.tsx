@@ -1,4 +1,4 @@
-﻿import { Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   Activity,
   Boxes,
@@ -72,13 +72,15 @@ export function DashboardPage() {
             />
             <StatTile
               label="Avg CPU"
-              value={`${stats.data.avgCpuPct}%`}
+              value={stats.data.avgCpuPct}
+              suffix="%"
               icon={Cpu}
               accent={stats.data.avgCpuPct >= 80 ? 'destructive' : 'primary'}
             />
             <StatTile
               label="Avg Memory"
-              value={`${stats.data.avgMemPct}%`}
+              value={stats.data.avgMemPct}
+              suffix="%"
               icon={MemoryStick}
               accent={stats.data.avgMemPct >= 80 ? 'warning' : 'primary'}
             />
@@ -88,7 +90,7 @@ export function DashboardPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="gap-0 py-0 lg:col-span-2">
-          <CardHeader className="flex-row items-center justify-between border-b py-4">
+          <CardHeader className="flex flex-row items-center justify-between border-b py-4">
             <CardTitle className="text-base">Services</CardTitle>
             <Button asChild variant="ghost" size="sm">
               <Link to="/services">
@@ -110,7 +112,7 @@ export function DashboardPage() {
                 </div>
               }
             >
-              <ul className="divide-border divide-y">
+              <ul className="divide-border stagger divide-y">
                 {(services.data ?? []).slice(0, 6).map((svc) => (
                   <li key={svc.id}>
                     <Link

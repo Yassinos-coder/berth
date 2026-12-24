@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.29.0] - 2026-12-24
+
+### Added
+
+- Single sign-on with OpenID Connect. An owner connects an identity provider under Settings → Single sign-on; staff can then sign in from Berth or from a link in your own app. Includes PKCE, role mapping from a token claim, allowed email domains, account creation on first sign-in and back-channel logout. SSO sessions last 12 hours. A database migration adds the provider tables. Guide: `docs/guides/sso.md`.
+
+### Changed
+
+- New "Night harbour" look across every screen, in dark and light: new typefaces (self-hosted), amber accent, slow water lines behind page headers and sign-in screens, and motion on navigation, tabs, cards and numbers. Reduced-motion settings are respected.
+- Pages load on demand, so the first visit downloads about a fifth of what it did before.
+
+### Fixed
+
+- On first-run setup, pressing Continue after entering the setup key could do nothing on a short window.
+
 ## [0.28.0] - 2026-12-24
 
 ### Added

@@ -1,4 +1,4 @@
-﻿import { Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Boxes, Cpu, Globe } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { AgentStatusBadge } from '@/components/shared/StatusBadge';
@@ -14,11 +14,11 @@ export function ServerCard({ server }: { server: Server }) {
 
   return (
     <Link to={`/servers/${server.id}`} className="group block">
-      <Card className="hover:border-primary/40 transition-colors">
+      <Card className="hover:border-primary/50 transition-[border-color,translate] duration-200 hover:-translate-y-0.5">
         <CardContent className="space-y-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="group-hover:text-primary truncate font-medium transition-colors">
+              <p className="group-hover:text-primary font-display truncate text-lg font-semibold transition-colors">
                 {server.name}
               </p>
               <p className="text-muted-foreground flex items-center gap-1 truncate text-xs">

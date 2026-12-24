@@ -120,7 +120,7 @@ function ConnectionView({ connection }: { connection: Connection }) {
       </Card>
 
       <Card>
-        <CardHeader className="flex-row items-center justify-between">
+        <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">Credentials</CardTitle>
           {connection.publicNetworking ? (
             <Badge variant="warning" className="gap-1">

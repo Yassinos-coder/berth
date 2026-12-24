@@ -318,7 +318,7 @@ export function NewServicePage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="space-y-6 [&>:not([data-page-header])]:max-w-3xl">
       <div>
         <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">
           <Link to="/services">

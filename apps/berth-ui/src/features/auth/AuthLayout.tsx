@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
+import { WaterLines } from '@/components/effects/WaterLines';
 import { BrandMark } from '@/layout/BrandMark';
+import { cn } from '@/lib/utils';
 
 export function AuthLayout({
   title,
@@ -15,19 +17,20 @@ export function AuthLayout({
   wide?: boolean;
 }) {
   return (
-    <div className="bg-background relative flex min-h-screen items-center justify-center overflow-hidden px-4">
-      <div className="bg-primary/10 pointer-events-none absolute -top-40 left-1/2 size-[520px] -translate-x-1/2 rounded-full blur-3xl" />
-      <div className={wide ? 'relative w-full max-w-md' : 'relative w-full max-w-sm'}>
-        <div className="mb-8 flex flex-col items-center text-center">
-          <BrandMark />
-          <h1 className="mt-6 text-xl font-semibold tracking-tight">{title}</h1>
-          <p className="text-muted-foreground mt-1.5 text-sm">{subtitle}</p>
-        </div>
+    <div className="bg-background relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-8">
+      <WaterLines />
+      <div
+        className={cn(
+          'bg-card page-enter relative w-full rounded-2xl border p-6 sm:p-8',
+          wide ? 'max-w-lg' : 'max-w-md',
+        )}
+      >
+        <BrandMark />
+        <h1 className="mt-6 text-2xl font-bold">{title}</h1>
+        <p className="text-muted-foreground mt-1.5 mb-6 text-sm">{subtitle}</p>
         {children}
         {footer ? (
-          <p className="text-muted-foreground mt-6 text-center text-sm">
-            {footer}
-          </p>
+          <p className="text-muted-foreground mt-6 text-sm">{footer}</p>
         ) : null}
       </div>
     </div>

@@ -1,5 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { PanelLeftClose, PanelLeft } from 'lucide-react';
+import * as m from 'motion/react-m';
+import { ServerPulse } from '@/layout/ServerPulse';
 import { NAV_SECTIONS } from '@/layout/nav';
 import { BrandMark } from '@/layout/BrandMark';
 import { useUiStore } from '@/store/uiStore';
@@ -48,17 +50,31 @@ export function Sidebar() {
                   end={item.end}
                   className={({ isActive }) =>
                     cn(
-                      'group flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                      'group relative isolate flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
                       'focus-visible:ring-ring/40 outline-none focus-visible:ring-[3px]',
                       'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-                      isActive &&
-                        'bg-sidebar-accent text-sidebar-accent-foreground',
+                      isActive && 'text-sidebar-accent-foreground hover:bg-transparent',
                       sidebarCollapsed && 'justify-center px-0',
                     )
                   }
                 >
-                  <item.icon className="size-4.5 shrink-0" aria-hidden="true" />
-                  {!sidebarCollapsed ? <span>{item.label}</span> : null}
+                  {({ isActive }) => (
+                    <>
+                      {isActive ? (
+                        <m.span
+                          layoutId="nav-indicator"
+                          aria-hidden="true"
+                          className="bg-sidebar-accent absolute inset-0 -z-10 rounded-md"
+                          transition={{ type: 'spring', stiffness: 500, damping: 40 }}
+                        />
+                      ) : null}
+                      <item.icon
+                        className={cn('size-4.5 shrink-0', isActive && 'text-sidebar-primary')}
+                        aria-hidden="true"
+                      />
+                      {!sidebarCollapsed ? <span>{item.label}</span> : null}
+                    </>
+                  )}
                 </NavLink>
               );
 
@@ -77,6 +93,7 @@ export function Sidebar() {
       </nav>
 
       <div className="border-sidebar-border border-t p-3">
+        {sidebarCollapsed ? null : <ServerPulse />}
         <button
           type="button"
           onClick={toggleSidebar}
