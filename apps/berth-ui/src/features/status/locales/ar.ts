@@ -1,0 +1,28 @@
+import type { StatusStrings } from '@/interfaces/status';
+
+export const AR: StatusStrings = {
+  loading: 'جارٍ تحميل الحالة',
+  missingTitle: 'لا توجد صفحة حالة هنا',
+  missingBody: 'تحقّق من العنوان. ربما نُقلت الصفحة أو أُوقفت.',
+  unavailableTitle: 'الحالة غير متاحة',
+  unavailableBody: 'تعذّر الوصول إلى الخادم. تعيد الصفحة المحاولة تلقائيًا.',
+  language: 'اللغة',
+  updated: (time: string) => `آخر تحديث ${time}`,
+  services: 'الخدمات',
+  noServices: 'لا توجد خدمات مدرجة بعد.',
+  happeningNow: 'يحدث الآن',
+  pastIncidents: 'الحوادث السابقة',
+  noRecent: 'لا توجد حوادث محلولة خلال آخر 30 يومًا.',
+  affects: (services: string) => `يؤثر على ${services}`,
+  overall: { operational: 'جميع الأنظمة تعمل', degraded: 'تواجه بعض الأنظمة مشكلات', outage: 'انقطاع كبير', maintenance: 'الصيانة جارية' },
+  health: { operational: 'تعمل', degraded: 'أداء متراجع', outage: 'متوقفة' },
+  incidentStatus: { investigating: 'قيد التحقيق', identified: 'تم تحديد السبب', monitoring: 'قيد المراقبة', resolved: 'تم الحل' },
+  impact: { minor: 'طفيف', major: 'كبير', critical: 'حرج', maintenance: 'صيانة' },
+  quiet: { operational: 'كل شيء على ما يرام، لا حوادث', degraded: 'أداء متراجع، لم يُبلَّغ عن شيء', outage: 'متوقفة، لم يُبلَّغ عن شيء' },
+  notChecked: 'لم يتم الفحص بعد',
+  noChecks: 'لا فحوصات بعد',
+  noHistory: 'لا يوجد سجل بعد',
+  now: 'الآن',
+  uptime: (percent: string) => `نسبة التشغيل ${percent} خلال 90 يومًا`,
+  barsLabel: (name: string, checks: number, summary: string) => `${name}، آخر ${checks} فحصًا: ${summary}. استخدم مفاتيح الأسهم لقراءة كل فحص.`,
+};

@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.0] - 2026-12-24
+
+### Added
+- Status pages speak twelve languages (English, French, Spanish, Arabic, Chinese, Hindi, Portuguese, Russian, Bengali, German, Japanese, Indonesian). Pick them and the default in the page’s settings; Arabic reads right to left.
+
+### Fixed
+- Deploys on a busy server no longer fail with "pthread_create failed: Resource temporarily unavailable": the agent may now use 4096 threads instead of 256.
+
 ## [0.33.0] - 2026-12-24
 
 ### Added

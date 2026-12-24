@@ -57,6 +57,7 @@ export class PublicStatusService {
     return {
       title: page.title,
       description: page.description,
+      locales: page.locales,
       overall: ServiceHealthUtil.overall(
         shown.map((service) => service.health),
         incidents.filter((incident) => !incident.resolved).map((incident) => incident.impact),

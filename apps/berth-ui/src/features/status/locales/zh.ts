@@ -1,0 +1,28 @@
+import type { StatusStrings } from '@/interfaces/status';
+
+export const ZH: StatusStrings = {
+  loading: '正在加载状态',
+  missingTitle: '这里没有状态页面',
+  missingBody: '请检查网址。页面可能已移动或下线。',
+  unavailableTitle: '无法获取状态',
+  unavailableBody: '无法连接服务器。页面会自动重试。',
+  language: '语言',
+  updated: (time: string) => `更新于 ${time}`,
+  services: '服务',
+  noServices: '尚未列出任何服务。',
+  happeningNow: '正在发生',
+  pastIncidents: '历史事件',
+  noRecent: '过去 30 天内没有已解决的事件。',
+  affects: (services: string) => `影响范围：${services}`,
+  overall: { operational: '所有系统运行正常', degraded: '部分系统出现问题', outage: '重大故障', maintenance: '正在维护' },
+  health: { operational: '正常', degraded: '性能下降', outage: '故障' },
+  incidentStatus: { investigating: '调查中', identified: '已确认原因', monitoring: '观察中', resolved: '已解决' },
+  impact: { minor: '轻微', major: '严重', critical: '紧急', maintenance: '维护' },
+  quiet: { operational: '一切正常，无事件', degraded: '性能下降，尚无通报', outage: '服务中断，尚无通报' },
+  notChecked: '尚未检测',
+  noChecks: '暂无检测记录',
+  noHistory: '暂无历史数据',
+  now: '现在',
+  uptime: (percent: string) => `90 天可用率 ${percent}`,
+  barsLabel: (name: string, checks: number, summary: string) => `${name}，最近 ${checks} 次检测：${summary}。使用方向键查看各次检测。`,
+};

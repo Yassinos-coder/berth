@@ -1,0 +1,28 @@
+import type { StatusStrings } from '@/interfaces/status';
+
+export const ID: StatusStrings = {
+  loading: 'Memuat status',
+  missingTitle: 'Tidak ada halaman status di sini',
+  missingBody: 'Periksa alamatnya. Halaman mungkin sudah dipindahkan atau dinonaktifkan.',
+  unavailableTitle: 'Status tidak tersedia',
+  unavailableBody: 'Server tidak dapat dihubungi. Halaman ini akan mencoba lagi sendiri.',
+  language: 'Bahasa',
+  updated: (time: string) => `Diperbarui ${time}`,
+  services: 'Layanan',
+  noServices: 'Belum ada layanan yang tercantum.',
+  happeningNow: 'Sedang terjadi',
+  pastIncidents: 'Insiden sebelumnya',
+  noRecent: 'Tidak ada insiden yang diselesaikan dalam 30 hari terakhir.',
+  affects: (services: string) => `Berdampak pada ${services}`,
+  overall: { operational: 'Semua sistem beroperasi', degraded: 'Sebagian sistem sedang bermasalah', outage: 'Gangguan besar', maintenance: 'Pemeliharaan berlangsung' },
+  health: { operational: 'Beroperasi', degraded: 'Menurun', outage: 'Mati' },
+  incidentStatus: { investigating: 'Diselidiki', identified: 'Penyebab ditemukan', monitoring: 'Dipantau', resolved: 'Selesai' },
+  impact: { minor: 'Ringan', major: 'Besar', critical: 'Kritis', maintenance: 'Pemeliharaan' },
+  quiet: { operational: 'Semua baik, tidak ada insiden', degraded: 'Menurun, belum ada laporan', outage: 'Mati, belum ada laporan' },
+  notChecked: 'Belum diperiksa',
+  noChecks: 'Belum ada pemeriksaan',
+  noHistory: 'Belum ada riwayat',
+  now: 'Sekarang',
+  uptime: (percent: string) => `Uptime ${percent} selama 90 hari`,
+  barsLabel: (name: string, checks: number, summary: string) => `${name}, ${checks} pemeriksaan terakhir: ${summary}. Gunakan tombol panah untuk membaca pemeriksaan.`,
+};

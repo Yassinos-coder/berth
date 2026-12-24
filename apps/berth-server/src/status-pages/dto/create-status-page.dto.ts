@@ -1,4 +1,5 @@
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsObject, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsObject, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { STATUS_LOCALES } from '../validators/status-locales';
 
 export class CreateStatusPageDto {
   @IsString() @MinLength(1) @MaxLength(80) title!: string;
@@ -8,4 +9,5 @@ export class CreateStatusPageDto {
   @IsOptional() @IsBoolean() published?: boolean;
   @IsArray() @ArrayMaxSize(100) @ArrayUnique() @IsString({ each: true }) serviceIds!: string[];
   @IsOptional() @IsObject() serviceNames?: Record<string, unknown>;
+  @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayUnique() @IsIn(STATUS_LOCALES, { each: true }) locales?: string[];
 }

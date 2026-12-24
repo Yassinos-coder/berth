@@ -1,0 +1,28 @@
+import type { StatusStrings } from '@/interfaces/status';
+
+export const FR: StatusStrings = {
+  loading: 'Chargement de l’état',
+  missingTitle: 'Il n’y a pas de page d’état ici',
+  missingBody: 'Vérifiez l’adresse. La page a peut-être été déplacée ou mise hors ligne.',
+  unavailableTitle: 'État indisponible',
+  unavailableBody: 'Impossible de joindre le serveur. La page réessaie toute seule.',
+  language: 'Langue',
+  updated: (time: string) => `Mis à jour à ${time}`,
+  services: 'Services',
+  noServices: 'Aucun service n’est encore affiché.',
+  happeningNow: 'En ce moment',
+  pastIncidents: 'Incidents passés',
+  noRecent: 'Aucun incident résolu au cours des 30 derniers jours.',
+  affects: (services: string) => `Concerne ${services}`,
+  overall: { operational: 'Tous les systèmes fonctionnent', degraded: 'Certains systèmes rencontrent des problèmes', outage: 'Panne majeure', maintenance: 'Maintenance en cours' },
+  health: { operational: 'Opérationnel', degraded: 'Dégradé', outage: 'En panne' },
+  incidentStatus: { investigating: 'Analyse en cours', identified: 'Cause identifiée', monitoring: 'Sous surveillance', resolved: 'Résolu' },
+  impact: { minor: 'Mineur', major: 'Majeur', critical: 'Critique', maintenance: 'Maintenance' },
+  quiet: { operational: 'Tout va bien, aucun incident', degraded: 'Dégradé, rien de signalé', outage: 'Hors service, rien de signalé' },
+  notChecked: 'Pas encore vérifié',
+  noChecks: 'Aucune vérification',
+  noHistory: 'Pas encore d’historique',
+  now: 'Maintenant',
+  uptime: (percent: string) => `${percent} de disponibilité sur 90 jours`,
+  barsLabel: (name: string, checks: number, summary: string) => `${name}, ${checks} dernières vérifications : ${summary}. Utilisez les flèches pour lire une vérification.`,
+};

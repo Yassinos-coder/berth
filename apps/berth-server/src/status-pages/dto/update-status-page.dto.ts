@@ -1,4 +1,5 @@
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsObject, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsObject, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { STATUS_LOCALES } from '../validators/status-locales';
 
 // ValidateIf, not IsOptional: an explicit null must be rejected rather than reach the database.
 const present = (_: unknown, value: unknown) => value !== undefined;
@@ -11,4 +12,5 @@ export class UpdateStatusPageDto {
   @ValidateIf(present) @IsBoolean() published?: boolean;
   @ValidateIf(present) @IsArray() @ArrayMaxSize(100) @ArrayUnique() @IsString({ each: true }) serviceIds?: string[];
   @ValidateIf(present) @IsObject() serviceNames?: Record<string, unknown>;
+  @ValidateIf(present) @IsArray() @ArrayMinSize(1) @ArrayUnique() @IsIn(STATUS_LOCALES, { each: true }) locales?: string[];
 }

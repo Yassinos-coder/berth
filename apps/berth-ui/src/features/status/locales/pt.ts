@@ -1,0 +1,28 @@
+import type { StatusStrings } from '@/interfaces/status';
+
+export const PT: StatusStrings = {
+  loading: 'A carregar o estado',
+  missingTitle: 'Não há nenhuma página de estado aqui',
+  missingBody: 'Verifique o endereço. A página pode ter sido movida ou retirada.',
+  unavailableTitle: 'Estado indisponível',
+  unavailableBody: 'Não foi possível contactar o servidor. A página tenta novamente sozinha.',
+  language: 'Idioma',
+  updated: (time: string) => `Atualizado às ${time}`,
+  services: 'Serviços',
+  noServices: 'Ainda não há serviços listados.',
+  happeningNow: 'A acontecer agora',
+  pastIncidents: 'Incidentes anteriores',
+  noRecent: 'Nenhum incidente resolvido nos últimos 30 dias.',
+  affects: (services: string) => `Afeta ${services}`,
+  overall: { operational: 'Todos os sistemas operacionais', degraded: 'Alguns sistemas estão com problemas', outage: 'Interrupção grave', maintenance: 'Manutenção em curso' },
+  health: { operational: 'Operacional', degraded: 'Degradado', outage: 'Em baixo' },
+  incidentStatus: { investigating: 'A investigar', identified: 'Identificado', monitoring: 'A monitorizar', resolved: 'Resolvido' },
+  impact: { minor: 'Ligeiro', major: 'Grave', critical: 'Crítico', maintenance: 'Manutenção' },
+  quiet: { operational: 'Tudo bem, sem incidentes', degraded: 'Degradado, nada comunicado', outage: 'Em baixo, nada comunicado' },
+  notChecked: 'Ainda não verificado',
+  noChecks: 'Ainda sem verificações',
+  noHistory: 'Ainda sem histórico',
+  now: 'Agora',
+  uptime: (percent: string) => `${percent} de disponibilidade em 90 dias`,
+  barsLabel: (name: string, checks: number, summary: string) => `${name}, últimas ${checks} verificações: ${summary}. Use as setas para ler uma verificação.`,
+};

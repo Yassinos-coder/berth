@@ -4,10 +4,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { STATUS_LOCALES } from '@/features/status/locales';
+import { StatusLocaleUtil } from '@/features/status/statusLocale';
 import { useServices } from '@/hooks/useServicesQueries';
 import { useSaveStatusPage, useStatusDnsCheck } from '@/hooks/useStatusQueries';
 import { cn } from '@/lib/utils';
-import type { StatusPage, StatusPageInput } from '@/interfaces/status';
+import type { StatusLocale, StatusPage, StatusPageInput } from '@/interfaces/status';
 
 const toSlug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
@@ -39,6 +41,7 @@ function StatusPageForm({ page, onDone }: { page?: StatusPage; onDone: () => voi
     published: page?.published ?? true,
     serviceIds: page?.serviceIds ?? [],
     serviceNames: page?.serviceNames ?? {},
+    locales: page?.locales ?? ['en'],
   });
   // The address follows the title until someone types one.
   const [slugTouched, setSlugTouched] = useState(Boolean(page));
@@ -131,6 +134,8 @@ function StatusPageForm({ page, onDone }: { page?: StatusPage; onDone: () => voi
         </ul>
       </fieldset>
 
+      <LanguagePicker locales={form.locales} onChange={(locales) => set({ locales })} />
+
       <div className="flex items-center justify-between gap-4">
         <Label htmlFor="status-published">Page is online</Label>
         <Switch id="status-published" checked={form.published} onCheckedChange={(published) => set({ published })} />
@@ -154,6 +159,54 @@ function Field({ id, label, hint, children }: { id: string; label: string; hint?
       {children}
       {hint ? <p className="text-muted-foreground truncate font-mono text-xs">{hint}</p> : null}
     </div>
+  );
+}
+
+/** The first language in the list is the default one. */
+function LanguagePicker({ locales, onChange }: { locales: StatusLocale[]; onChange: (locales: StatusLocale[]) => void }) {
+  const toggle = (code: StatusLocale, chosen: boolean) =>
+    onChange(chosen ? [...locales, code] : locales.filter((other) => other !== code));
+
+  return (
+    <fieldset className="space-y-2">
+      <legend className="text-sm font-medium">Languages</legend>
+      <p className="text-muted-foreground text-xs">
+        Visitors get their browser’s language if it is ticked. What you write yourself is not translated.
+      </p>
+      <ul className="grid grid-cols-2 gap-x-3 rounded-md border px-3 py-1 sm:grid-cols-3">
+        {StatusLocaleUtil.all().map((code) => (
+          <li key={code}>
+            <label className="flex min-h-9 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="accent-primary size-4 shrink-0"
+                checked={locales.includes(code)}
+                // A page always speaks at least one language.
+                disabled={locales.length === 1 && locales[0] === code}
+                onChange={(event) => toggle(code, event.target.checked)}
+              />
+              <span lang={code} className="truncate">{STATUS_LOCALES[code].name}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap items-center gap-2">
+        <Label htmlFor="status-default-language">Default language</Label>
+        <select
+          id="status-default-language"
+          value={locales[0]}
+          onChange={(event) => {
+            const first = event.target.value as StatusLocale;
+            onChange([first, ...locales.filter((other) => other !== first)]);
+          }}
+          className="bg-background focus-visible:ring-ring/50 h-9 rounded-md border px-2 text-sm outline-none focus-visible:ring-[3px]"
+        >
+          {locales.map((code) => (
+            <option key={code} value={code}>{STATUS_LOCALES[code].name}</option>
+          ))}
+        </select>
+      </div>
+    </fieldset>
   );
 }
 

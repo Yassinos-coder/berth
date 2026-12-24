@@ -15,15 +15,15 @@ export const INCIDENT_IMPACT: Record<IncidentImpact, { label: string; tone: stri
   maintenance: { label: 'Maintenance', tone: 'bg-secondary text-secondary-foreground' },
 };
 
-export const SERVICE_HEALTH: Record<ServiceHealth, { label: string; tone: string }> = {
-  operational: { label: 'Operational', tone: 'text-success' },
-  degraded: { label: 'Degraded', tone: 'text-warning' },
-  outage: { label: 'Outage', tone: 'text-destructive' },
+export const SERVICE_HEALTH: Record<ServiceHealth, { tone: string }> = {
+  operational: { tone: 'text-success' },
+  degraded: { tone: 'text-warning' },
+  outage: { tone: 'text-destructive' },
 };
 
-export const OVERALL_HEALTH: Record<OverallHealth, { label: string; tone: string; icon: LucideIcon }> = {
-  operational: { label: 'All systems operational', tone: 'bg-success/12 text-success', icon: CircleCheck },
-  degraded: { label: 'Some systems are having problems', tone: 'bg-warning/12 text-warning', icon: CircleAlert },
-  outage: { label: 'Major outage', tone: 'bg-destructive/12 text-destructive', icon: CircleX },
-  maintenance: { label: 'Maintenance in progress', tone: 'bg-secondary text-secondary-foreground', icon: Wrench },
+export const OVERALL_HEALTH: Record<OverallHealth, { tone: string; icon: LucideIcon }> = {
+  operational: { tone: 'bg-success/12 text-success', icon: CircleCheck },
+  degraded: { tone: 'bg-warning/12 text-warning', icon: CircleAlert },
+  outage: { tone: 'bg-destructive/12 text-destructive', icon: CircleX },
+  maintenance: { tone: 'bg-secondary text-secondary-foreground', icon: Wrench },
 };

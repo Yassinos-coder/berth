@@ -37,8 +37,8 @@ export class Format {
     return 'just now';
   }
 
-  static dateTime(input: string | number | Date): string {
-    return new Date(input).toLocaleString(undefined, {
+  static dateTime(input: string | number | Date, locale?: string): string {
+    return new Date(input).toLocaleString(locale, {
       dateStyle: 'medium',
       timeStyle: 'short',
     });

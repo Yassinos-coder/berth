@@ -1,0 +1,28 @@
+import type { StatusStrings } from '@/interfaces/status';
+
+export const BN: StatusStrings = {
+  loading: 'অবস্থা লোড হচ্ছে',
+  missingTitle: 'এখানে কোনো স্ট্যাটাস পেজ নেই',
+  missingBody: 'ঠিকানাটি যাচাই করুন। পেজটি সরানো বা অফলাইন করা হতে পারে।',
+  unavailableTitle: 'অবস্থা পাওয়া যাচ্ছে না',
+  unavailableBody: 'সার্ভারে পৌঁছানো যায়নি। পেজটি নিজে থেকেই আবার চেষ্টা করবে।',
+  language: 'ভাষা',
+  updated: (time: string) => `${time}-এ হালনাগাদ`,
+  services: 'সেবাসমূহ',
+  noServices: 'এখনও কোনো সেবা যুক্ত হয়নি।',
+  happeningNow: 'এখন চলছে',
+  pastIncidents: 'আগের ঘটনা',
+  noRecent: 'গত ৩০ দিনে কোনো সমাধান হওয়া ঘটনা নেই।',
+  affects: (services: string) => `প্রভাবিত: ${services}`,
+  overall: { operational: 'সব সিস্টেম সচল', degraded: 'কিছু সিস্টেমে সমস্যা হচ্ছে', outage: 'বড় ধরনের বিভ্রাট', maintenance: 'রক্ষণাবেক্ষণ চলছে' },
+  health: { operational: 'সচল', degraded: 'ধীরগতি', outage: 'বন্ধ' },
+  incidentStatus: { investigating: 'তদন্ত চলছে', identified: 'কারণ শনাক্ত', monitoring: 'পর্যবেক্ষণে', resolved: 'সমাধান হয়েছে' },
+  impact: { minor: 'সামান্য', major: 'বড়', critical: 'গুরুতর', maintenance: 'রক্ষণাবেক্ষণ' },
+  quiet: { operational: 'সব ঠিক আছে, কোনো ঘটনা নেই', degraded: 'ধীরগতি, কিছু জানানো হয়নি', outage: 'বন্ধ, কিছু জানানো হয়নি' },
+  notChecked: 'এখনও পরীক্ষা হয়নি',
+  noChecks: 'এখনও কোনো পরীক্ষা নেই',
+  noHistory: 'এখনও কোনো ইতিহাস নেই',
+  now: 'এখন',
+  uptime: (percent: string) => `৯০ দিনে ${percent} আপটাইম`,
+  barsLabel: (name: string, checks: number, summary: string) => `${name}, শেষ ${checks}টি পরীক্ষা: ${summary}। পরীক্ষা পড়তে অ্যারো কী ব্যবহার করুন।`,
+};

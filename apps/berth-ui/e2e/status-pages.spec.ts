@@ -120,6 +120,21 @@ test.describe('public status page', () => {
     await expect(page).toHaveTitle('Harbour status');
   });
 
+  test('speaks the languages the page offers, right to left for Arabic', async ({ page }) => {
+    await mockApi(page, { authenticated: false });
+    await page.goto('/status/harbour');
+
+    await page.getByLabel('Language').selectOption('ar');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.getByRole('heading', { name: 'تواجه بعض الأنظمة مشكلات' })).toBeVisible();
+
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+    await page.getByLabel('اللغة').selectOption('fr');
+    await expect(page.getByRole('heading', { name: 'Certains systèmes rencontrent des problèmes' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  });
+
   test('the custom domain entry renders the page on its own', async ({ page }) => {
     const calls = await mockApi(page, { authenticated: false });
     await page.goto('/status.html');

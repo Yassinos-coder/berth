@@ -117,8 +117,8 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Bricolage Grotesque Variable', 'IBM Plex Sans', sans-serif;
+  --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'IBM Plex Sans', 'IBM Plex Sans Arabic', sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
 }
 
@@ -169,6 +169,11 @@
   h2 {
     font-family: var(--font-display);
     letter-spacing: -0.015em;
+  }
+
+  /* Tracking pulls joined Arabic letters apart. */
+  :lang(ar) :is(h1, h2) {
+    letter-spacing: normal;
   }
 
   ::selection {

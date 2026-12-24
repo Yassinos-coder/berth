@@ -56,7 +56,9 @@ UMask=0077
 
 # Runaway protection (headroom for the docker/railpack build client)
 MemoryMax=1G
-TasksMax=256
+# Threads, not processes. Every `docker logs -f` follower and parallel build client is a Go
+# program with a dozen or so, so a small cap makes `docker` fail with "pthread_create failed".
+TasksMax=4096
 
 [Install]
 WantedBy=multi-user.target

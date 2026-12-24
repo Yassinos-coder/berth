@@ -290,6 +290,7 @@ export const STATUS_PAGE = {
   published: true,
   serviceIds: ['svc-web', 'svc-db'],
   serviceNames: { 'svc-web': 'Website' },
+  locales: ['en'],
 };
 
 const update = (id: string, status: string, message: string, createdAt: string) => ({ id, status, message, createdAt });
@@ -319,6 +320,7 @@ const checks = (bad: Record<number, string>) =>
 
 export const PUBLIC_STATUS = {
   title: 'Harbour status',
+  locales: ['en', 'fr', 'ar'],
   description: 'Live state of our website and API.',
   overall: 'degraded',
   services: [

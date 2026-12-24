@@ -555,6 +555,8 @@ model StatusPage {
   serviceNames Json     @default("{}")
   domain       String?  @unique
   published    Boolean  @default(true)
+  /// Languages the public page offers; the first is its default.
+  locales      String[] @default(["en"])
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

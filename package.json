@@ -1,6 +1,6 @@
 {
   "name": "berth",
-  "version": "0.33.0",
+  "version": "0.34.0",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
   "packageManager": "bun@1.4.3",

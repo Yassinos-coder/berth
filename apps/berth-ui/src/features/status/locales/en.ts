@@ -1,0 +1,28 @@
+import type { StatusStrings } from '@/interfaces/status';
+
+export const EN: StatusStrings = {
+  loading: 'Loading status',
+  missingTitle: 'There is no status page here',
+  missingBody: 'Check the address. The page may have been moved or taken offline.',
+  unavailableTitle: 'Status is unavailable',
+  unavailableBody: 'We could not reach the server. This page retries on its own.',
+  language: 'Language',
+  updated: (time: string) => `Updated ${time}`,
+  services: 'Services',
+  noServices: 'No services are listed yet.',
+  happeningNow: 'Happening now',
+  pastIncidents: 'Past incidents',
+  noRecent: 'No resolved incidents in the last 30 days.',
+  affects: (services: string) => `Affects ${services}`,
+  overall: { operational: 'All systems operational', degraded: 'Some systems are having problems', outage: 'Major outage', maintenance: 'Maintenance in progress' },
+  health: { operational: 'Operational', degraded: 'Degraded', outage: 'Outage' },
+  incidentStatus: { investigating: 'Investigating', identified: 'Identified', monitoring: 'Monitoring', resolved: 'Resolved' },
+  impact: { minor: 'Minor', major: 'Major', critical: 'Critical', maintenance: 'Maintenance' },
+  quiet: { operational: 'All good, no incidents', degraded: 'Degraded, nothing reported', outage: 'Down, nothing reported' },
+  notChecked: 'Not checked yet',
+  noChecks: 'No checks yet',
+  noHistory: 'No history yet',
+  now: 'Now',
+  uptime: (percent: string) => `${percent} uptime over 90 days`,
+  barsLabel: (name: string, checks: number, summary: string) => `${name}, last ${checks} checks: ${summary}. Use the arrow keys to read a check.`,
+};

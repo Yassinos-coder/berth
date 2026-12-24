@@ -13,6 +13,7 @@ export class StatusPageMapper {
       published: page.published,
       serviceIds: page.serviceIds,
       serviceNames: (page.serviceNames ?? {}) as Record<string, string>,
+      locales: page.locales,
     };
   }
 

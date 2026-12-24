@@ -1,0 +1,28 @@
+import type { StatusStrings } from '@/interfaces/status';
+
+export const JA: StatusStrings = {
+  loading: 'ステータスを読み込んでいます',
+  missingTitle: 'ここにステータスページはありません',
+  missingBody: 'アドレスをご確認ください。ページは移動または公開停止された可能性があります。',
+  unavailableTitle: 'ステータスを取得できません',
+  unavailableBody: 'サーバーに接続できませんでした。自動的に再試行します。',
+  language: '言語',
+  updated: (time: string) => `${time} 更新`,
+  services: 'サービス',
+  noServices: 'サービスはまだ登録されていません。',
+  happeningNow: '現在発生中',
+  pastIncidents: '過去の障害',
+  noRecent: '過去 30 日間に解決した障害はありません。',
+  affects: (services: string) => `影響範囲：${services}`,
+  overall: { operational: 'すべてのシステムが正常です', degraded: '一部のシステムで問題が発生しています', outage: '大規模な障害', maintenance: 'メンテナンス中' },
+  health: { operational: '正常', degraded: '性能低下', outage: '停止' },
+  incidentStatus: { investigating: '調査中', identified: '原因特定', monitoring: '監視中', resolved: '解決済み' },
+  impact: { minor: '軽微', major: '重大', critical: '緊急', maintenance: 'メンテナンス' },
+  quiet: { operational: '正常、障害はありません', degraded: '性能低下、報告はありません', outage: '停止、報告はありません' },
+  notChecked: '未確認',
+  noChecks: '確認記録はまだありません',
+  noHistory: '履歴はまだありません',
+  now: '現在',
+  uptime: (percent: string) => `90 日間の稼働率 ${percent}`,
+  barsLabel: (name: string, checks: number, summary: string) => `${name}、直近 ${checks} 回の確認：${summary}。矢印キーで各回を確認できます。`,
+};

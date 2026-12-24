@@ -29,3 +29,13 @@ Post updates as you learn more. An update with the status **Resolved** closes th
 Each service on a published page is checked once a minute. Every check adds a rectangle on the right of the service's row, which shows the last 60. Point at one, tap it, or focus the row and use the arrow keys to read it. A rectangle is green when all was well, yellow for a degraded service, a minor incident or maintenance, and red for an outage or a major or critical incident.
 
 The percentage beside the row covers 90 days, kept per day (UTC). History starts when the service is first added to a page. A redeploy does not count as downtime; a crashed, stopped or unhealthy service, or an offline server, does.
+
+## Languages
+
+Each page lists the languages it offers: English, French, Spanish, Arabic, Chinese, Hindi,
+Portuguese, Russian, Bengali, German, Japanese and Indonesian. Tick them in the page’s settings and
+pick the default. A visitor gets their browser’s language when it is ticked, can switch with the menu
+at the top, and Arabic reads right to left.
+
+Only the page’s own words are translated. Titles, descriptions, service names and incident updates
+show as you wrote them.

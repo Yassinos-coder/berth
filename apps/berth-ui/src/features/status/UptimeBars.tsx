@@ -1,9 +1,11 @@
-import { useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useContext, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { StatusLocaleContext } from '@/features/status/statusLocaleContext';
+import { StatusLocaleUtil } from '@/features/status/statusLocale';
 import { UptimeCheckUtil, type CheckLevel } from '@/features/status/uptimeCheck';
 import { cn } from '@/lib/utils';
-import type { PublicIncident, PublicService, ServiceHealth, UptimeCheck } from '@/interfaces/status';
+import type { PublicIncident, PublicService, StatusLocale, UptimeCheck } from '@/interfaces/status';
 
-const TIME = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const TIME: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
 const SLOTS = 60;
 
 const LEVEL: Record<CheckLevel, { bar: string; border: string }> = {
@@ -21,7 +23,11 @@ interface UptimeBarsProps {
 /** One rectangle per check, newest on the right. Pointing at one, or arrowing to it, tells what it saw. */
 export function UptimeBars({ service, incidents }: UptimeBarsProps) {
   const [active, setActive] = useState<number | null>(null);
-  const summary = service.uptimePercent === null ? 'No history yet' : `${service.uptimePercent}% uptime over 90 days`;
+  const { code, strings } = useContext(StatusLocaleContext);
+  const summary =
+    service.uptimePercent === null
+      ? strings.noHistory
+      : strings.uptime(new Intl.NumberFormat(code, { style: 'percent', maximumFractionDigits: 2 }).format(service.uptimePercent / 100));
   const checks = service.checks.slice(-SLOTS);
   // Empty slots on the left until there are enough checks to fill the row.
   const slots = Array.from({ length: SLOTS }, (_, index) => {
@@ -49,12 +55,16 @@ export function UptimeBars({ service, incidents }: UptimeBarsProps) {
   // The bubble leans with its position, so it never leaves the card at either end.
   const at = active === null ? 0 : ((active + 0.5) / SLOTS) * 100;
 
+  const textDirection = StatusLocaleUtil.direction((code ?? 'en') as StatusLocale);
+
   return (
-    <div>
+    // Time runs left to right in every language; only the words inside turn.
+    <div dir="ltr">
       <div className="relative">
         {shown ? (
           <div
             role="tooltip"
+            dir={textDirection}
             className={cn(
               'bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-95 pointer-events-none absolute bottom-full z-10 mb-3 w-64 max-w-full rounded-lg border-2 p-3 shadow-lg duration-150',
               LEVEL[shown.level].border,
@@ -74,7 +84,7 @@ export function UptimeBars({ service, incidents }: UptimeBarsProps) {
         <div
           role="group"
           tabIndex={0}
-          aria-label={`${service.name}, last ${checks.length} checks: ${summary}. Use the arrow keys to read a check.`}
+          aria-label={strings.barsLabel(service.name, checks.length, summary)}
           className="focus-visible:ring-ring/50 flex h-8 touch-pan-y gap-px rounded-sm outline-none focus-visible:ring-[3px]"
           onPointerMove={point}
           onPointerDown={point}
@@ -98,9 +108,9 @@ export function UptimeBars({ service, incidents }: UptimeBarsProps) {
         </div>
       </div>
       <div className="text-muted-foreground mt-1.5 flex justify-between gap-3 text-xs tabular-nums">
-        <span>{checks.length ? TIME.format(new Date(checks[0].at)) : 'No checks yet'}</span>
-        <span>{summary}</span>
-        <span>Now</span>
+        <span dir="auto">{checks.length ? new Date(checks[0].at).toLocaleString(code, TIME) : strings.noChecks}</span>
+        <span dir={textDirection}>{summary}</span>
+        <span dir="auto">{strings.now}</span>
       </div>
     </div>
   );
@@ -112,31 +122,26 @@ interface CheckDetailProps {
   incidents: PublicIncident[];
 }
 
-const QUIET: Record<ServiceHealth, string> = {
-  operational: 'All good, no incidents',
-  degraded: 'Degraded, nothing reported',
-  outage: 'Down, nothing reported',
-};
-
 function CheckDetail({ check, level, incidents }: CheckDetailProps) {
-  if (!check) return <p className="text-muted-foreground text-sm">Not checked yet</p>;
+  const { code, strings } = useContext(StatusLocaleContext);
+  if (!check) return <p className="text-muted-foreground text-sm">{strings.notChecked}</p>;
 
   return (
-    <div className="space-y-1.5 text-left">
-      <p className="text-muted-foreground text-xs tabular-nums">{TIME.format(new Date(check.at))}</p>
+    <div className="space-y-1.5 text-start">
+      <p className="text-muted-foreground text-xs tabular-nums">{new Date(check.at).toLocaleString(code, TIME)}</p>
       {incidents.length ? (
         <ul className="space-y-1">
           {incidents.map((incident) => (
             <li key={incident.id} className="flex items-start gap-2 text-sm font-medium">
               <Dot level={UptimeCheckUtil.impactLevel(incident.impact)} />
-              <span className="min-w-0 break-words">{incident.title}</span>
+              <span dir="auto" className="min-w-0 break-words">{incident.title}</span>
             </li>
           ))}
         </ul>
       ) : (
         <p className="flex items-start gap-2 text-sm font-medium">
           <Dot level={level} />
-          {QUIET[check.health]}
+          {strings.quiet[check.health]}
         </p>
       )}
     </div>

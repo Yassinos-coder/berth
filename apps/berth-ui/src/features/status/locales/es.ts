@@ -1,0 +1,28 @@
+import type { StatusStrings } from '@/interfaces/status';
+
+export const ES: StatusStrings = {
+  loading: 'Cargando el estado',
+  missingTitle: 'Aquí no hay ninguna página de estado',
+  missingBody: 'Revise la dirección. Puede que la página se haya movido o desconectado.',
+  unavailableTitle: 'Estado no disponible',
+  unavailableBody: 'No pudimos conectar con el servidor. La página lo reintenta sola.',
+  language: 'Idioma',
+  updated: (time: string) => `Actualizado a las ${time}`,
+  services: 'Servicios',
+  noServices: 'Todavía no hay servicios en la lista.',
+  happeningNow: 'Ocurriendo ahora',
+  pastIncidents: 'Incidentes anteriores',
+  noRecent: 'No hay incidentes resueltos en los últimos 30 días.',
+  affects: (services: string) => `Afecta a ${services}`,
+  overall: { operational: 'Todos los sistemas funcionan', degraded: 'Algunos sistemas tienen problemas', outage: 'Interrupción grave', maintenance: 'Mantenimiento en curso' },
+  health: { operational: 'Operativo', degraded: 'Degradado', outage: 'Caído' },
+  incidentStatus: { investigating: 'Investigando', identified: 'Identificado', monitoring: 'En observación', resolved: 'Resuelto' },
+  impact: { minor: 'Leve', major: 'Grave', critical: 'Crítico', maintenance: 'Mantenimiento' },
+  quiet: { operational: 'Todo bien, sin incidentes', degraded: 'Degradado, sin incidentes publicados', outage: 'Caído, sin incidentes publicados' },
+  notChecked: 'Aún sin comprobar',
+  noChecks: 'Aún no hay comprobaciones',
+  noHistory: 'Aún no hay historial',
+  now: 'Ahora',
+  uptime: (percent: string) => `${percent} de disponibilidad en 90 días`,
+  barsLabel: (name: string, checks: number, summary: string) => `${name}, últimas ${checks} comprobaciones: ${summary}. Use las flechas para leer una comprobación.`,
+};

@@ -1,0 +1,28 @@
+import type { StatusStrings } from '@/interfaces/status';
+
+export const RU: StatusStrings = {
+  loading: 'Загрузка статуса',
+  missingTitle: 'Здесь нет страницы статуса',
+  missingBody: 'Проверьте адрес. Возможно, страницу перенесли или отключили.',
+  unavailableTitle: 'Статус недоступен',
+  unavailableBody: 'Не удалось связаться с сервером. Страница повторит попытку сама.',
+  language: 'Язык',
+  updated: (time: string) => `Обновлено в ${time}`,
+  services: 'Сервисы',
+  noServices: 'Сервисы пока не добавлены.',
+  happeningNow: 'Происходит сейчас',
+  pastIncidents: 'Прошлые инциденты',
+  noRecent: 'За последние 30 дней решённых инцидентов нет.',
+  affects: (services: string) => `Затронуто: ${services}`,
+  overall: { operational: 'Все системы работают', degraded: 'В некоторых системах есть проблемы', outage: 'Серьёзный сбой', maintenance: 'Идут технические работы' },
+  health: { operational: 'Работает', degraded: 'Работает с перебоями', outage: 'Не работает' },
+  incidentStatus: { investigating: 'Расследуется', identified: 'Причина найдена', monitoring: 'Под наблюдением', resolved: 'Решено' },
+  impact: { minor: 'Незначительный', major: 'Серьёзный', critical: 'Критический', maintenance: 'Техработы' },
+  quiet: { operational: 'Всё в порядке, инцидентов нет', degraded: 'Есть перебои, сообщений нет', outage: 'Не работает, сообщений нет' },
+  notChecked: 'Ещё не проверялось',
+  noChecks: 'Проверок пока нет',
+  noHistory: 'Истории пока нет',
+  now: 'Сейчас',
+  uptime: (percent: string) => `Доступность ${percent} за 90 дней`,
+  barsLabel: (name: string, checks: number, summary: string) => `${name}, последние проверки (${checks}): ${summary}. Читайте проверки клавишами со стрелками.`,
+};

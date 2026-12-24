@@ -48,6 +48,7 @@ export interface StatusPageDto {
   published: boolean;
   serviceIds: string[];
   serviceNames: Record<string, string>;
+  locales: string[];
 }
 
 export interface PublicServiceDto {
@@ -76,6 +77,7 @@ export interface PublicIncidentDto {
 export interface PublicStatusDto {
   title: string;
   description: string;
+  locales: string[];
   overall: OverallHealth;
   services: PublicServiceDto[];
   incidents: PublicIncidentDto[];

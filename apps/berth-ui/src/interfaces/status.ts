@@ -48,6 +48,8 @@ export interface PublicService {
 export interface PublicStatusData {
   title: string;
   description: string;
+  /** Languages the page offers; the first is its default. */
+  locales: StatusLocale[];
   overall: OverallHealth;
   services: PublicService[];
   incidents: PublicIncident[];
@@ -62,6 +64,7 @@ export interface StatusPage {
   published: boolean;
   serviceIds: string[];
   serviceNames: Record<string, string>;
+  locales: StatusLocale[];
 }
 
 export type StatusPageInput = Omit<StatusPage, 'id' | 'domain'> & { domain: string };
@@ -73,4 +76,35 @@ export interface IncidentInput {
   status: IncidentStatus;
   impact: IncidentImpact;
   serviceIds: string[];
+}
+
+export type StatusLocale = 'en' | 'fr' | 'es' | 'ar' | 'zh' | 'hi' | 'pt' | 'ru' | 'bn' | 'de' | 'ja' | 'id';
+
+/** Every word the public status page says by itself. What people write (titles, incidents) is shown as written. */
+export interface StatusStrings {
+  loading: string;
+  missingTitle: string;
+  missingBody: string;
+  unavailableTitle: string;
+  unavailableBody: string;
+  language: string;
+  updated: (time: string) => string;
+  services: string;
+  noServices: string;
+  happeningNow: string;
+  pastIncidents: string;
+  noRecent: string;
+  affects: (services: string) => string;
+  overall: Record<OverallHealth, string>;
+  health: Record<ServiceHealth, string>;
+  incidentStatus: Record<IncidentStatus, string>;
+  impact: Record<IncidentImpact, string>;
+  /** What a check says when no incident was reported at that moment. */
+  quiet: Record<ServiceHealth, string>;
+  notChecked: string;
+  noChecks: string;
+  noHistory: string;
+  now: string;
+  uptime: (percent: string) => string;
+  barsLabel: (name: string, checks: number, summary: string) => string;
 }

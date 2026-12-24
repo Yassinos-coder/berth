@@ -3124,6 +3124,20 @@ mod service_unit_tests {
         );
     }
 
+    // The cap counts threads of everything the agent spawns: one log follower per service plus
+    // two clients per parallel build. At 256 a busy server could no longer run `docker`.
+    #[test]
+    fn the_task_limit_leaves_room_for_builds_and_log_followers() {
+        let unit = include_str!("../berth-agent.service");
+        let limit: u32 = unit
+            .lines()
+            .find_map(|line| line.strip_prefix("TasksMax="))
+            .expect("tasks are capped")
+            .parse()
+            .expect("the cap is a number");
+        assert!(limit >= 4096);
+    }
+
     // Sized volumes are loop-mounted ext4 images. The agent must not mount them from inside its own
     // sandbox (the mount would stay in its private namespace and Docker would bind a bare directory), so
     // it hands mount/umount to systemd. That keeps the sandbox free of CAP_SYS_ADMIN and the mount calls.

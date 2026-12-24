@@ -1,0 +1,28 @@
+import type { StatusStrings } from '@/interfaces/status';
+
+export const HI: StatusStrings = {
+  loading: 'स्थिति लोड हो रही है',
+  missingTitle: 'यहाँ कोई स्थिति पेज नहीं है',
+  missingBody: 'पता जाँचें। हो सकता है पेज हटाया गया हो या ऑफ़लाइन हो।',
+  unavailableTitle: 'स्थिति उपलब्ध नहीं है',
+  unavailableBody: 'सर्वर तक पहुँच नहीं हो सकी। पेज अपने आप दोबारा कोशिश करता है।',
+  language: 'भाषा',
+  updated: (time: string) => `${time} पर अपडेट किया गया`,
+  services: 'सेवाएँ',
+  noServices: 'अभी कोई सेवा सूचीबद्ध नहीं है।',
+  happeningNow: 'अभी जारी',
+  pastIncidents: 'पिछली घटनाएँ',
+  noRecent: 'पिछले 30 दिनों में कोई सुलझी हुई घटना नहीं है।',
+  affects: (services: string) => `प्रभावित: ${services}`,
+  overall: { operational: 'सभी प्रणालियाँ चालू हैं', degraded: 'कुछ प्रणालियों में समस्या है', outage: 'बड़ी बाधा', maintenance: 'रखरखाव जारी है' },
+  health: { operational: 'चालू', degraded: 'धीमा', outage: 'बंद' },
+  incidentStatus: { investigating: 'जाँच जारी', identified: 'कारण मिल गया', monitoring: 'निगरानी में', resolved: 'सुलझ गया' },
+  impact: { minor: 'मामूली', major: 'बड़ी', critical: 'गंभीर', maintenance: 'रखरखाव' },
+  quiet: { operational: 'सब ठीक है, कोई घटना नहीं', degraded: 'धीमा, कोई सूचना नहीं दी गई', outage: 'बंद, कोई सूचना नहीं दी गई' },
+  notChecked: 'अभी जाँच नहीं हुई',
+  noChecks: 'अभी कोई जाँच नहीं',
+  noHistory: 'अभी कोई इतिहास नहीं',
+  now: 'अभी',
+  uptime: (percent: string) => `90 दिनों में ${percent} अपटाइम`,
+  barsLabel: (name: string, checks: number, summary: string) => `${name}, पिछली ${checks} जाँचें: ${summary}। जाँच पढ़ने के लिए तीर कुंजियाँ दबाएँ।`,
+};
