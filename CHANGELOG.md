@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A certificate renewal is only signed when the panel asked for it.
 - Viewers see only the host of notification webhook URLs, and only owners and admins can start a GitHub installation.
 - Invite and reset links are masked in the request log.
+- The panel's pages now send headers against framing, content sniffing and referrer leaks, plus HSTS.
 
 ## [0.30.2] - 2026-12-24
 

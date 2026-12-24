@@ -22,5 +22,6 @@ RUN bun --filter @berth/protocol build \
 
 FROM nginx:1.27-alpine AS runtime
 COPY apps/berth-ui/nginx.conf.template /etc/nginx/templates/default.conf.template
+COPY apps/berth-ui/security-headers.conf /etc/nginx/berth-security-headers.conf
 COPY --from=build /repo/apps/berth-ui/dist /usr/share/nginx/html
 EXPOSE 80
