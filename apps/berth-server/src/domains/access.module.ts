@@ -6,9 +6,10 @@ import { ConnectModule } from '../connect/connect.module';
 import { OAuthModule } from '../oauth/oauth.module';
 import { McpModule } from '../mcp/mcp.module';
 import { OpenApiModule } from '../openapi/openapi.module';
+import { SsoModule } from '../sso/sso.module';
 
 @Module({
-  imports: [AuthModule, TeamModule, ApiTokensModule, ConnectModule, OAuthModule, McpModule, OpenApiModule],
-  exports: [AuthModule, TeamModule, ApiTokensModule, ConnectModule, OAuthModule, McpModule, OpenApiModule],
+  imports: [AuthModule, TeamModule, ApiTokensModule, ConnectModule, OAuthModule, McpModule, OpenApiModule, SsoModule],
+  exports: [AuthModule, TeamModule, ApiTokensModule, ConnectModule, OAuthModule, McpModule, OpenApiModule, SsoModule],
 })
 export class AccessModule {}

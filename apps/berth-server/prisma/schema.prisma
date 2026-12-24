@@ -124,6 +124,7 @@ model Organization {
   alertMinutes          Int     @default(5)
   panelDomain          String?  @unique
   panelHttpEnabled     Boolean  @default(true)
+  ssoProvider          SsoProvider?
   advisorSettings      AdvisorSettings?
   advisorFindings      AdvisorFinding[]
   advisorRuns          AdvisorRun[]
@@ -211,6 +212,7 @@ model User {
   org                 Organization         @relation(fields: [orgId], references: [id], onDelete: Cascade)
   apiTokens           ApiToken[]
   oauthGrants         OAuthGrant[]
+  ssoIdentities       SsoIdentity[]
   sessions            Session[]
   inviteToken         InviteToken?
   passwordResetTokens PasswordResetToken[]
@@ -797,4 +799,45 @@ model AdvisorRun {
   org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
   @@index([orgId, startedAt])
+}
+
+/// The organization's identity provider (OpenID Connect). One per organization.
+model SsoProvider {
+  id                    String   @id @default(cuid())
+  orgId                 String   @unique
+  name                  String
+  issuer                String
+  clientId              String
+  clientSecretEncrypted String
+  enabled               Boolean  @default(true)
+  /// ID token claim that carries the person's roles or groups.
+  roleClaim             String   @default("roles")
+  adminValues           String[] @default([])
+  deployerValues        String[] @default([])
+  viewerValues          String[] @default([])
+  allowedDomains        String[] @default([])
+  autoProvision         Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  org        Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  identities SsoIdentity[]
+}
+
+/// Links a provider's subject to a Berth account.
+model SsoIdentity {
+  id          String   @id @default(cuid())
+  providerId  String
+  userId      String
+  subject     String
+  /// Created by SSO: the provider decides this account's role.
+  managed     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  lastLoginAt DateTime @default(now())
+
+  provider SsoProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, subject])
+  @@index([userId])
 }

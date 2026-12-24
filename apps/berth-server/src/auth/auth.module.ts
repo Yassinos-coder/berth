@@ -27,6 +27,6 @@ import { PasswordResetTokenRepository } from './repositories/password-reset-toke
     InviteTokenRepository,
     PasswordResetTokenRepository,
   ],
-  exports: [JwtModule, SessionRepository, InviteTokenRepository],
+  exports: [AuthService, JwtModule, SessionRepository, InviteTokenRepository],
 })
 export class AuthModule {}

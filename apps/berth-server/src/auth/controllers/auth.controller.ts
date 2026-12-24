@@ -10,9 +10,10 @@ import {
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
-import { Response, Request, CookieOptions } from 'express';
+import { Response, Request } from 'express';
 import { RateLimit, SlowDown } from 'nestjs-shield';
 import { AuthService } from '../services/auth.service';
+import { AuthCookies, MFA_COOKIE, SESSION_COOKIE } from '../utils/auth-cookies.util';
 import { RegisterDto } from '../dto/register.dto';
 import { LoginDto } from '../dto/login.dto';
 import { MfaVerifyDto } from '../dto/mfa-verify.dto';
@@ -35,31 +36,6 @@ import type {
   TotpSetupDto,
   TotpStatusDto,
 } from '../interfaces';
-
-const SESSION_COOKIE = 'berth_session';
-const SESSION_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
-const MFA_COOKIE = 'berth_mfa';
-const MFA_MAX_AGE = 5 * 60 * 1000;
-
-function sessionCookieOptions(): CookieOptions {
-  return {
-    httpOnly: true,
-    secure: process.env.BERTH_COOKIE_SECURE === 'true',
-    sameSite: 'strict',
-    maxAge: SESSION_MAX_AGE,
-    path: '/',
-  };
-}
-
-function mfaCookieOptions(): CookieOptions {
-  return {
-    httpOnly: true,
-    secure: process.env.BERTH_COOKIE_SECURE === 'true',
-    sameSite: 'strict',
-    maxAge: MFA_MAX_AGE,
-    path: '/',
-  };
-}
 
 function sessionContext(req: Request): SessionContext {
   return {
@@ -112,7 +88,7 @@ export class AuthController {
       dto,
       sessionContext(req),
     );
-    res.cookie(SESSION_COOKIE, token, sessionCookieOptions());
+    AuthCookies.setSession(res, token);
     return { user };
   }
 
@@ -127,10 +103,10 @@ export class AuthController {
   ): Promise<{ user: AuthUserDto } | { mfaRequired: true }> {
     const outcome = await this.authService.login(dto, sessionContext(req));
     if (outcome.mfaRequired) {
-      res.cookie(MFA_COOKIE, outcome.mfaToken, mfaCookieOptions());
+      AuthCookies.setMfa(res, outcome.mfaToken);
       return { mfaRequired: true };
     }
-    res.cookie(SESSION_COOKIE, outcome.session.token, sessionCookieOptions());
+    AuthCookies.setSession(res, outcome.session.token);
     return { user: outcome.session.user };
   }
 
@@ -154,7 +130,7 @@ export class AuthController {
       sessionContext(req),
     );
     res.clearCookie(MFA_COOKIE, { path: '/' });
-    res.cookie(SESSION_COOKIE, session.token, sessionCookieOptions());
+    AuthCookies.setSession(res, session.token);
     return { user: session.user };
   }
 
@@ -191,7 +167,7 @@ export class AuthController {
       dto.password,
       sessionContext(req),
     );
-    res.cookie(SESSION_COOKIE, session.token, sessionCookieOptions());
+    AuthCookies.setSession(res, session.token);
     return { user: session.user };
   }
 
@@ -224,7 +200,7 @@ export class AuthController {
       dto.password,
       sessionContext(req),
     );
-    res.cookie(SESSION_COOKIE, session.token, sessionCookieOptions());
+    AuthCookies.setSession(res, session.token);
     return { user: session.user };
   }
 

@@ -41,6 +41,8 @@ import type {
   TotpSetupDto,
   TotpStatusDto,
 } from '../interfaces';
+import type { SsoCallbackResult } from '../../sso/interfaces';
+import { SSO_SESSION_SECONDS } from '../utils/auth-cookies.util';
 
 const MFA_CHALLENGE_TTL = '5m';
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -146,6 +148,19 @@ export class AuthService {
     }
 
     return { mfaRequired: false, session: await this.buildSession(user, context) };
+  }
+
+  /**
+   * Signs in an account an identity provider has vouched for. An account with
+   * Berth two-factor turned on is still asked for its code.
+   */
+  async completeExternalSignIn(user: User, context: SessionContext): Promise<SsoCallbackResult> {
+    await this.users.touchLastActive(user.id);
+    if (user.totpEnabled) {
+      return { mfaRequired: true, mfaToken: await this.signMfaChallenge(user.id) };
+    }
+    const session = await this.buildSession(user, context, SSO_SESSION_SECONDS);
+    return { mfaRequired: false, token: session.token, user: session.user };
   }
 
   async verifyMfaChallenge(
@@ -264,7 +279,8 @@ export class AuthService {
 
   async forgotPassword(email: string): Promise<void> {
     const user = await this.users.findByEmail(email.toLowerCase());
-    if (!user) return;
+    // An account the identity provider manages has no password to reset.
+    if (!user || (await this.users.isProviderManaged(user.id))) return;
 
     const { token, tokenHash } = OpaqueTokenGenerator.generate();
     await this.passwordResetTokens.replace(
@@ -425,6 +441,7 @@ export class AuthService {
   private async buildSession(
     user: User,
     context: SessionContext,
+    expiresIn?: number,
   ): Promise<SessionDto> {
     const session = await this.sessions.create({
       orgId: user.orgId,
@@ -439,7 +456,7 @@ export class AuthService {
       type: 'session',
       sid: session.id,
     };
-    const token = await this.jwtService.signAsync(payload);
+    const token = await this.jwtService.signAsync(payload, expiresIn ? { expiresIn } : undefined);
     return { user: UserMapper.toAuthUser(user), token };
   }
 }

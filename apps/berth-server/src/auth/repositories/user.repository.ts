@@ -18,6 +18,10 @@ export class UserRepository {
     return this.prisma.user.findUnique({ where: { id } });
   }
 
+  async isProviderManaged(userId: string): Promise<boolean> {
+    return (await this.prisma.ssoIdentity.count({ where: { userId, managed: true } })) > 0;
+  }
+
   createOwnerWithOrg(data: {
     name: string;
     email: string;

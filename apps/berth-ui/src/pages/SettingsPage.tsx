@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/tabs';
 import { useThemeStore } from '@/store/themeStore';
 import { useAuth } from '@/hooks/useAuth';
+import { SsoSettings } from '@/features/sso/SsoSettings';
 import { TwoFactorSettings } from '@/features/auth/TwoFactorSettings';
 import { ApiTokensSettings } from '@/features/auth/ApiTokensSettings';
 import { ConnectedAppsSettings } from '@/features/auth/components/ConnectedAppsSettings';
@@ -138,6 +139,7 @@ export function SettingsPage() {
           <TabsTrigger value="resources">Resources</TabsTrigger>
           <TabsTrigger value="account">Account</TabsTrigger>
           <TabsTrigger value="security">Security</TabsTrigger>
+          {user?.role === 'owner' ? <TabsTrigger value="sso">Single sign-on</TabsTrigger> : null}
           <TabsTrigger value="backups">Backups</TabsTrigger>
           <TabsTrigger value="notifications">Notifications</TabsTrigger>
           <TabsTrigger value="environments">Environments</TabsTrigger>
@@ -199,6 +201,12 @@ export function SettingsPage() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        {user?.role === 'owner' ? (
+          <TabsContent value="sso" className="mt-4">
+            <SsoSettings />
+          </TabsContent>
+        ) : null}
 
         <TabsContent value="environments" className="mt-4">
           <EnvironmentsSettings />

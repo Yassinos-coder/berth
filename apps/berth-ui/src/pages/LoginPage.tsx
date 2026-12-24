@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth, useLogin, useSetupState, useVerifyMfa } from '@/hooks/useAuth';
+import { useSsoInfo } from '@/hooks/useSso';
 
 const credentialsSchema = z.object({
   email: z.string().email('Enter a valid email'),
@@ -27,6 +28,7 @@ export function LoginPage() {
   const location = useLocation();
   const { isAuthenticated } = useAuth();
   const setup = useSetupState(!isAuthenticated);
+  const sso = useSsoInfo(!isAuthenticated);
   const login = useLogin();
   const verifyMfa = useVerifyMfa();
   const [useRecoveryCode, setUseRecoveryCode] = useState(false);
@@ -46,7 +48,8 @@ export function LoginPage() {
   if (isAuthenticated) return <Navigate to={from ? `${from.pathname}${from.search ?? ''}` : '/'} replace />;
   if (setup.data?.needsSetup) return <Navigate to="/setup" replace />;
 
-  const mfaRequired = login.data && 'mfaRequired' in login.data;
+  // A single sign-on can also end here, when the account has Berth two-factor on.
+  const mfaRequired = (login.data && 'mfaRequired' in login.data) || Boolean((location.state as { mfa?: boolean } | null)?.mfa);
 
   if (mfaRequired) {
     return (
@@ -172,6 +175,11 @@ export function LoginPage() {
           Sign in
         </Button>
       </form>
+      {sso.data?.enabled ? (
+        <Button asChild variant="outline" className="mt-3 w-full">
+          <Link to="/sso/start">Continue with {sso.data.name}</Link>
+        </Button>
+      ) : null}
     </AuthLayout>
   );
 }
