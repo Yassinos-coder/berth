@@ -3,8 +3,10 @@ import { Loader2 } from 'lucide-react';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 import { ConsentCard } from '@/features/auth/components/ConsentCard';
 import { useAuthorizeDecision, useAuthorizeRequest } from '@/hooks/useConnect';
+import { useBrandName } from '@/hooks/useBranding';
 
 export function OAuthAuthorizePage() {
+  const brandName = useBrandName();
   const [search] = useSearchParams();
   const params = Object.fromEntries(search.entries());
   const request = useAuthorizeRequest(params);
@@ -27,7 +29,7 @@ export function OAuthAuthorizePage() {
   }
 
   return (
-    <AuthLayout title="Authorize access" subtitle="An app wants to connect to Berth" wide>
+    <AuthLayout title="Authorize access" subtitle={`An app wants to connect to ${brandName}`} wide>
       <ConsentCard
         clientName={request.data.clientName}
         destination={request.data.redirectHost}

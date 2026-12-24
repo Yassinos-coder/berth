@@ -1,4 +1,4 @@
-﻿import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAcceptInvite, useAuth, useInvitePreview } from '@/hooks/useAuth';
+import { useBrandName } from '@/hooks/useBranding';
 
 const schema = z.object({
   password: z.string().min(8, 'Use at least 8 characters'),
@@ -16,6 +17,7 @@ const schema = z.object({
 type AcceptInviteForm = z.infer<typeof schema>;
 
 export function AcceptInvitePage() {
+  const brandName = useBrandName();
   const { isAuthenticated } = useAuth();
   const [params] = useSearchParams();
   const token = params.get('token') ?? undefined;
@@ -50,7 +52,7 @@ export function AcceptInvitePage() {
 
   return (
     <AuthLayout
-      title="You're invited to Berth"
+      title={`You're invited to ${brandName}`}
       subtitle={
         preview.data
           ? `Set a password for ${preview.data.email}`

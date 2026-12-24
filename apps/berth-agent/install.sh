@@ -125,7 +125,7 @@ build_agent() {
   export PATH="/root/.cargo/bin:${PATH}"
 
   log "building berth-agent from source"
-  cargo build --release --manifest-path "$repo_root/apps/berth-agent/Cargo.toml"
+  cargo build --release --locked --manifest-path "$repo_root/apps/berth-agent/Cargo.toml"
 
   install -m 0755 "$repo_root/apps/berth-agent/target/release/berth-agent" "$BIN_PATH"
 }

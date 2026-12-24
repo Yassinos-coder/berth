@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AppShell } from '@/layout/AppShell';
 import { RequireAuth } from '@/layout/RequireAuth';
+import { useBrandingHead } from '@/hooks/useBranding';
 
 // One chunk per page, so opening the panel never downloads the terminal or the settings.
 const LoginPage = lazy(() => import('@/pages/LoginPage').then((m) => ({ default: m.LoginPage })));
@@ -29,6 +30,7 @@ const SsoStartPage = lazy(() => import('@/pages/SsoStartPage').then((m) => ({ de
 const SsoCallbackPage = lazy(() => import('@/pages/SsoCallbackPage').then((m) => ({ default: m.SsoCallbackPage })));
 
 export function App() {
+  useBrandingHead();
   return (
     <Suspense fallback={<div className="bg-background min-h-screen" />}>
       <Routes>
@@ -76,7 +78,7 @@ export function App() {
           <Route path="templates" element={<TemplatesPage />} />
           <Route path="advisor" element={<AdvisorPage />} />
           <Route path="team" element={<TeamPage />} />
-          <Route path="settings" element={<SettingsPage />} />
+          <Route path="settings/:section?" element={<SettingsPage />} />
         </Route>
 
         <Route path="/404" element={<NotFoundPage />} />

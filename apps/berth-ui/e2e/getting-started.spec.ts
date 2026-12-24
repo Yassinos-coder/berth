@@ -14,7 +14,7 @@ test.describe('getting started checklist', () => {
     await page.goto('/');
     await expect(page.getByText(TITLE)).toBeVisible();
     await expect(page.getByText('2 of 5 done')).toBeVisible();
-    await expect(page.getByRole('link', { name: /Connect GitHub/ })).toHaveAttribute('href', '/settings');
+    await expect(page.getByRole('link', { name: /Connect GitHub/ })).toHaveAttribute('href', '/settings/integrations');
   });
 
   test('disappears once every step is complete', async ({ page }) => {

@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Gauge, Globe2, Moon, Sun } from 'lucide-react';
 import { GithubIcon } from '@/components/shared/GithubIcon';
@@ -14,12 +15,9 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@/components/ui/tabs';
+import { BrandingSettings } from '@/features/branding/BrandingSettings';
+import { SETTINGS_SECTIONS } from '@/layout/nav';
+import { useBrandName } from '@/hooks/useBranding';
 import { useThemeStore } from '@/store/themeStore';
 import { useAuth } from '@/hooks/useAuth';
 import { SsoSettings } from '@/features/sso/SsoSettings';
@@ -53,6 +51,11 @@ import { cn } from '@/lib/utils';
 export function SettingsPage() {
   const { theme, setTheme } = useThemeStore();
   const { user } = useAuth();
+  const brandName = useBrandName();
+  const { section } = useParams();
+  // GitHub sends people back to /settings with a flag: that belongs on Integrations.
+  const fallback = new URLSearchParams(window.location.search).has('github') ? 'integrations' : 'general';
+  const current = SETTINGS_SECTIONS.find((item) => item.id === (section ?? fallback)) ?? SETTINGS_SECTIONS[0];
   const queryClient = useQueryClient();
   const [org, setOrg] = useState('My Organization');
   const github = useGithubStatus();
@@ -124,31 +127,9 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Settings"
-        description="Organization, integrations, and preferences."
-      />
+      <PageHeader title={current.label} description={current.description} />
 
-      <Tabs defaultValue="general">
-        <div className="overflow-x-auto">
-        <TabsList>
-          <TabsTrigger value="general">General</TabsTrigger>
-          <TabsTrigger value="integrations">Integrations</TabsTrigger>
-          <TabsTrigger value="appearance">Appearance</TabsTrigger>
-          <TabsTrigger value="networking">Networking</TabsTrigger>
-          <TabsTrigger value="resources">Resources</TabsTrigger>
-          <TabsTrigger value="account">Account</TabsTrigger>
-          <TabsTrigger value="security">Security</TabsTrigger>
-          {user?.role === 'owner' ? <TabsTrigger value="sso">Single sign-on</TabsTrigger> : null}
-          <TabsTrigger value="backups">Backups</TabsTrigger>
-          <TabsTrigger value="notifications">Notifications</TabsTrigger>
-          <TabsTrigger value="environments">Environments</TabsTrigger>
-          <TabsTrigger value="audit">Audit</TabsTrigger>
-          <TabsTrigger value="status">Status pages</TabsTrigger>
-        </TabsList>
-        </div>
-
-        <TabsContent value="general" className="mt-4 space-y-4">
+        {current.id === 'general' ? (<div className="mt-4 space-y-4">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Organization</CardTitle>
@@ -171,7 +152,7 @@ export function SettingsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">About Berth</CardTitle>
+              <CardTitle className="text-base">About {brandName}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -200,32 +181,19 @@ export function SettingsPage() {
               )}
             </CardContent>
           </Card>
-        </TabsContent>
-
-        {user?.role === 'owner' ? (
-          <TabsContent value="sso" className="mt-4">
-            <SsoSettings />
-          </TabsContent>
-        ) : null}
-
-        <TabsContent value="environments" className="mt-4">
           <EnvironmentsSettings />
-        </TabsContent>
+        </div>) : null}
 
-        <TabsContent value="audit" className="mt-4">
+        {current.id === 'audit' ? (<div className="mt-4">
           <AuditLog />
-        </TabsContent>
+        </div>) : null}
 
-        <TabsContent value="status" className="mt-4">
-          <StatusPagesSettings />
-        </TabsContent>
-
-        <TabsContent value="integrations" className="mt-4">
+        {current.id === 'integrations' ? (<div className="mt-4">
           <div className="space-y-4"><Card>
             <CardHeader>
               <CardTitle className="text-base">GitHub</CardTitle>
             </CardHeader>
-            <CardContent className="flex items-center justify-between">
+            <CardContent className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className="bg-foreground text-background flex size-10 items-center justify-center rounded-lg">
                   <GithubIcon className="size-5" aria-hidden="true" />
@@ -251,38 +219,10 @@ export function SettingsPage() {
                 <Button onClick={createApp}>Create GitHub App</Button>
               )}
             </CardContent>
-          </Card><SourceIntegrationsSettings /></div>
-        </TabsContent>
+          </Card><SourceIntegrationsSettings /><RegistryCredentialsSettings /></div>
+        </div>) : null}
 
-        <TabsContent value="appearance" className="mt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Theme</CardTitle>
-            </CardHeader>
-            <CardContent className="flex gap-3">
-              {(['light', 'dark'] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setTheme(t)}
-                  className={cn(
-                    'hover:border-primary/50 flex w-40 flex-col items-center gap-2 rounded-xl border p-4 transition-colors',
-                    theme === t && 'border-primary ring-primary/30 ring-2',
-                  )}
-                >
-                  {t === 'light' ? (
-                    <Sun className="size-5" aria-hidden="true" />
-                  ) : (
-                    <Moon className="size-5" aria-hidden="true" />
-                  )}
-                  <span className="text-sm font-medium capitalize">{t}</span>
-                </button>
-              ))}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="resources" className="mt-4 space-y-4">
+        {current.id === 'resources' ? (<div className="mt-4 space-y-4">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
@@ -323,9 +263,9 @@ export function SettingsPage() {
           </Card>
           <AlertSettingsCard canManage={canManageResources} />
           <AdvisorSettingsCard canManage={canManageResources} />
-        </TabsContent>
+        </div>) : null}
 
-        <TabsContent value="networking" className="mt-4 space-y-4">
+        {current.id === 'networking' ? (<div className="mt-4 space-y-4">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
@@ -382,9 +322,35 @@ export function SettingsPage() {
           <PanelHttpAccessCard settings={panelHttp.data} canManage={canManageResources}
             pending={updatePanelHttp.isPending} error={panelHttp.isError}
             onChange={(enabled) => updatePanelHttp.mutate(enabled)} />
-        </TabsContent>
+          <StatusPagesSettings />
+        </div>) : null}
 
-        <TabsContent value="account" className="mt-4">
+        {current.id === 'account' ? (<div className="mt-4 space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Theme</CardTitle>
+            </CardHeader>
+            <CardContent className="flex gap-3">
+              {(['light', 'dark'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setTheme(t)}
+                  className={cn(
+                    'hover:border-primary/50 flex w-40 flex-col items-center gap-2 rounded-xl border p-4 transition-colors',
+                    theme === t && 'border-primary ring-primary/30 ring-2',
+                  )}
+                >
+                  {t === 'light' ? (
+                    <Sun className="size-5" aria-hidden="true" />
+                  ) : (
+                    <Moon className="size-5" aria-hidden="true" />
+                  )}
+                  <span className="text-sm font-medium capitalize">{t}</span>
+                </button>
+              ))}
+            </CardContent>
+          </Card>
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Account</CardTitle>
@@ -411,30 +377,36 @@ export function SettingsPage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
+        </div>) : null}
 
-        <TabsContent value="security" className="mt-4 space-y-4">
+        {current.id === 'security' ? (<div className="mt-4 space-y-4">
           <TwoFactorSettings />
           <SessionsSettings />
+          {user?.role === 'owner' ? <SsoSettings /> : null}
+        </div>) : null}
+
+        {current.id === 'developer' ? (<div className="mt-4 space-y-4">
+          <ApiTokensSettings />
           <McpConnectCard domain={panelHttp.data?.domain ?? ''} />
           <ConnectedAppsSettings
             grants={oauthGrants.data ?? []}
             revoking={revokeGrant.isPending}
             onRevoke={(id) => revokeGrant.mutate(id)}
           />
-          <ApiTokensSettings />
-          <RegistryCredentialsSettings />
-        </TabsContent>
+        </div>) : null}
 
-        <TabsContent value="backups" className="mt-4">
+        {current.id === 'branding' ? (<div className="mt-4">
+          {canManageResources ? <BrandingSettings /> : null}
+        </div>) : null}
+
+        {current.id === 'backups' ? (<div className="mt-4">
           <BackupTargetsSettings />
-        </TabsContent>
+        </div>) : null}
 
-        <TabsContent value="notifications" className="mt-4 space-y-4">
+        {current.id === 'notifications' ? (<div className="mt-4 space-y-4">
           <BrowserNotificationsCard />
           <NotificationChannelsSettings />
-        </TabsContent>
-      </Tabs>
+        </div>) : null}
     </div>
   );
 }

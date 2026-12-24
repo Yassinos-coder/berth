@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { RequestIdUtil } from '../utils/request-id.util';
 import { RequestContext } from '../utils/request-context.util';
+import { LogUrlUtil } from '../utils/log-url.util';
 
 const logger = new Logger('HTTP');
 
@@ -19,7 +20,7 @@ export function httpLoggerMiddleware(
   res.on('finish', () => {
     const ms = Date.now() - start;
     logger.log(
-      `[${requestId}] ${req.method} ${req.originalUrl} ${res.statusCode} ${ms}ms`,
+      `[${requestId}] ${req.method} ${LogUrlUtil.redact(req.originalUrl)} ${res.statusCode} ${ms}ms`,
     );
   });
   RequestContext.run(requestId, next);

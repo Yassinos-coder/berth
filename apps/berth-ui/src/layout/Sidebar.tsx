@@ -1,9 +1,10 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { PanelLeftClose, PanelLeft } from 'lucide-react';
 import * as m from 'motion/react-m';
 import { ServerPulse } from '@/layout/ServerPulse';
 import { NAV_SECTIONS } from '@/layout/nav';
 import { BrandMark } from '@/layout/BrandMark';
+import { SettingsSubNav } from '@/layout/SettingsSubNav';
 import { useUiStore } from '@/store/uiStore';
 import { cn } from '@/lib/utils';
 import {
@@ -14,6 +15,7 @@ import {
 
 export function Sidebar() {
   const { sidebarCollapsed, toggleSidebar } = useUiStore();
+  const { pathname } = useLocation();
 
   return (
     <aside
@@ -43,9 +45,9 @@ export function Sidebar() {
               </p>
             ) : null}
             {section.items.map((item) => {
+              const open = Boolean(item.children) && pathname.startsWith(item.to);
               const link = (
                 <NavLink
-                  key={item.to}
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
@@ -53,14 +55,16 @@ export function Sidebar() {
                       'group relative isolate flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
                       'focus-visible:ring-ring/40 outline-none focus-visible:ring-[3px]',
                       'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-                      isActive && 'text-sidebar-accent-foreground hover:bg-transparent',
+                      isActive && 'text-sidebar-accent-foreground',
+                      isActive && !open && 'hover:bg-transparent',
                       sidebarCollapsed && 'justify-center px-0',
                     )
                   }
                 >
                   {({ isActive }) => (
                     <>
-                      {isActive ? (
+                      {/* With its pages open, the page carries the highlight instead. */}
+                      {isActive && !open ? (
                         <m.span
                           layoutId="nav-indicator"
                           aria-hidden="true"
@@ -78,15 +82,19 @@ export function Sidebar() {
                 </NavLink>
               );
 
-              if (sidebarCollapsed) {
-                return (
-                  <Tooltip key={item.to}>
-                    <TooltipTrigger asChild>{link}</TooltipTrigger>
-                    <TooltipContent side="right">{item.label}</TooltipContent>
-                  </Tooltip>
-                );
-              }
-              return link;
+              return (
+                <div key={item.to}>
+                  {sidebarCollapsed ? (
+                    <Tooltip>
+                      <TooltipTrigger asChild>{link}</TooltipTrigger>
+                      <TooltipContent side="right">{item.label}</TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    link
+                  )}
+                  {open && item.children ? <SettingsSubNav sections={item.children} collapsed={sidebarCollapsed} /> : null}
+                </div>
+              );
             })}
           </div>
         ))}

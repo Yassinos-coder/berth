@@ -148,6 +148,18 @@ model Organization {
   auditEvents          AuditEvent[]
   statusPages          StatusPage[]
   configStacks         ConfigStack[]
+  branding             Branding?
+}
+
+/// The panel's own name and images, shown to signed-out visitors too.
+model Branding {
+  orgId     String       @id
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name      String?
+  pageTitle String?
+  logo      String?
+  favicon   String?
+  updatedAt DateTime     @default(now()) @updatedAt
 }
 
 model NotificationChannel {

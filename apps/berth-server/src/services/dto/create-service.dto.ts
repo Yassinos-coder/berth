@@ -12,7 +12,9 @@ import {
   Min,
   MinLength,
   ValidateNested,
+  Matches,
 } from 'class-validator';
+import { REPO_PATH_MESSAGE, REPO_PATH_PATTERN } from '../validators/repo-path.validator';
 import { ServiceKind } from '@prisma/client';
 import { ReplicaPolicyDto } from './replica-policy.dto';
 
@@ -22,10 +24,12 @@ class BuildConfigDto {
 
   @IsOptional()
   @IsString()
+  @Matches(REPO_PATH_PATTERN, { message: REPO_PATH_MESSAGE })
   dockerfilePath?: string;
 
   @IsOptional()
   @IsString()
+  @Matches(REPO_PATH_PATTERN, { message: REPO_PATH_MESSAGE })
   rootDirectory?: string;
 
   @IsOptional()

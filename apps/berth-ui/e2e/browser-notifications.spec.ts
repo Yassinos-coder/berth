@@ -59,8 +59,7 @@ test.describe('browser notifications', () => {
   test('explains a blocked browser in settings', async ({ page }) => {
     await mockApi(page);
     await fakeNotifications(page, 'denied', 'denied');
-    await page.goto('/settings');
-    await page.getByRole('tab', { name: 'Notifications' }).click();
+    await page.goto('/settings/notifications');
     await expect(page.getByText(/blocked for this site/)).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Notify me in this browser' })).toBeDisabled();
   });
@@ -68,8 +67,7 @@ test.describe('browser notifications', () => {
   test('settings can send a test notification when allowed', async ({ page }) => {
     await mockApi(page);
     await fakeNotifications(page, 'granted', 'granted');
-    await page.goto('/settings');
-    await page.getByRole('tab', { name: 'Notifications' }).click();
+    await page.goto('/settings/notifications');
     await page.getByRole('button', { name: 'Send a test notification' }).click();
     await expect
       .poll(() => page.evaluate(() => window.sessionStorage.getItem('fake-shown')))

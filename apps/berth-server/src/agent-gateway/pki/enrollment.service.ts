@@ -44,6 +44,7 @@ export class EnrollmentService {
         bootstrapToken: null,
         bootstrapExpires: null,
         certSerial: signed.serial,
+        pendingCertSerial: null,
         status: AgentStatus.offline,
       },
     });

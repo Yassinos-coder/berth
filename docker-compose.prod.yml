@@ -10,6 +10,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-berth}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-berth}
       POSTGRES_DB: ${POSTGRES_DB:-berth}
+    networks: [data]
     volumes:
       - berth-pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -22,6 +23,7 @@ services:
     image: redis:8.12-alpine
     container_name: berth-redis
     restart: unless-stopped
+    networks: [data]
     volumes:
       - berth-redisdata:/data
 
@@ -34,6 +36,7 @@ services:
     container_name: berth-server
     restart: unless-stopped
     env_file: .env
+    networks: [default, data]
     environment:
       NODE_ENV: production
       BERTH_HTTP_PORT: ${BERTH_HTTP_PORT:-4000}
@@ -72,6 +75,11 @@ volumes:
   berth-redisdata:
 
 networks:
+  # Shared with every deployed app, so nothing that trusts its network goes on it.
   default:
     name: berth
     external: true
+  # Postgres and Redis: reachable by the panel's server only.
+  data:
+    name: berth-data
+    internal: true

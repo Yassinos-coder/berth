@@ -22,7 +22,7 @@ export class NotificationChannelsController {
 
   @Get()
   list(@CurrentUser() user: AuthenticatedUser): Promise<NotificationChannelDto[]> {
-    return this.service.list(user.orgId);
+    return this.service.list(user.orgId, user.role === Role.owner || user.role === Role.admin);
   }
 
   @Roles(Role.owner, Role.admin)

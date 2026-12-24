@@ -7,6 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'node:crypto';
 import { ActivityKind } from '@prisma/client';
 import { ServerRepository } from '../repositories/server.repository';
+import { AgentRegistry } from '../../agent-gateway/registry/agent-registry.service';
 import { ServerMapper } from '../mappers/server.mapper';
 import { ActivityService } from '../../activity/activity.service';
 import { StorageBudgetValidator } from '../../common/validators/storage-budget.validator';
@@ -24,6 +25,7 @@ export class ServersService {
     private readonly activityService: ActivityService,
     private readonly configService: ConfigService<AppConfig, true>,
     private readonly ca: CaService,
+    private readonly agents: AgentRegistry,
   ) {}
 
   async list(orgId: string): Promise<ServerDto[]> {
@@ -103,6 +105,7 @@ export class ServersService {
       expiresAt,
     );
     if (!server) throw new NotFoundException('Server not found');
+    this.agents.disconnect(id);
     await this.activityService.record(user.orgId, {
       kind: ActivityKind.server,
       title: `Server ${server.name} re-enrolling`,
@@ -136,5 +139,6 @@ export class ServersService {
   async remove(orgId: string, id: string): Promise<void> {
     const removed = await this.repository.delete(orgId, id);
     if (!removed) throw new NotFoundException('Server not found');
+    this.agents.disconnect(id);
   }
 }

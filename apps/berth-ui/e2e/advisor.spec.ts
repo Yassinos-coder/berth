@@ -82,8 +82,7 @@ test.describe('AI advisor', () => {
 
   test('settings never show the saved key', async ({ page }) => {
     await mockApi(page, { advisor: { enabled: true } });
-    await page.goto('/settings');
-    await page.getByRole('tab', { name: 'Resources' }).click();
+    await page.goto('/settings/resources');
     await expect(page.getByLabel('API key')).toHaveValue('');
     await expect(page.getByLabel('API key')).toHaveAttribute('placeholder', /Saved/);
     await expect(page.getByLabel('API URL')).toBeDisabled();

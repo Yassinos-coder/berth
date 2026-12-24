@@ -44,7 +44,6 @@ export class AdvisorSettingsService {
     const { update, error } = AdvisorSettingsValidator.validate(dto, current);
     if (!update) throw new BadRequestException(error);
 
-    const switched = update.provider !== existing.provider;
     const saved = await this.repository.upsertSettings(orgId, {
       enabled: update.enabled,
       provider: update.provider,
@@ -55,7 +54,7 @@ export class AdvisorSettingsService {
       priceOutPerMTok: update.priceOutPerMTok,
       ...(update.newApiKey
         ? { apiKeyEncrypted: this.cipher.encrypt(update.newApiKey) }
-        : switched
+        : update.dropStoredKey
           ? { apiKeyEncrypted: null }
           : {}),
       lastError: null,

@@ -19,6 +19,11 @@ export class GithubAppRepository {
     return this.prisma.githubApp.findFirst();
   }
 
+  async panelDomain(orgId: string): Promise<string | null> {
+    const org = await this.prisma.organization.findUnique({ where: { id: orgId }, select: { panelDomain: true } });
+    return org?.panelDomain?.trim() || null;
+  }
+
   async upsert(record: GithubAppRecord): Promise<GithubApp> {
     const existing = await this.find();
     if (existing) {

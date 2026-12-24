@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { Menu, X } from 'lucide-react';
+import { ChevronDown, Menu, X } from 'lucide-react';
 import { NAV_SECTIONS } from '@/layout/nav';
 import { BrandMark } from '@/layout/BrandMark';
+import { SettingsSubNav } from '@/layout/SettingsSubNav';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 export function MobileNav() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
+  const [expanded, setExpanded] = useState(() => location.pathname.startsWith('/settings'));
 
   useEffect(() => setOpen(false), [location.pathname]);
 
@@ -56,7 +58,22 @@ export function MobileNav() {
                     {section.title}
                   </p>
                 ) : null}
-                {section.items.map((item) => (
+                {section.items.map((item) => item.children ? (
+                  // Opens its pages in place: navigating would close the menu before they show.
+                  <div key={item.to}>
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      onClick={() => setExpanded((value) => !value)}
+                      className="text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-ring/40 flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors outline-none focus-visible:ring-[3px]"
+                    >
+                      <item.icon className="size-4.5 shrink-0" aria-hidden="true" />
+                      <span className="flex-1 text-left">{item.label}</span>
+                      <ChevronDown className={cn('size-4 transition-transform', expanded && 'rotate-180')} aria-hidden="true" />
+                    </button>
+                    {expanded ? <SettingsSubNav sections={item.children} /> : null}
+                  </div>
+                ) : (
                   <NavLink
                     key={item.to}
                     to={item.to}

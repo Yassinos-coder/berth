@@ -29,6 +29,7 @@ export interface SettingsUpdate {
   baseUrl: string;
   model: string;
   newApiKey?: string;
+  dropStoredKey: boolean;
   monthlyCapUsd: number;
   priceInPerMTok: number;
   priceOutPerMTok: number;
@@ -73,7 +74,9 @@ export class AdvisorSettingsValidator {
       newApiKey = key;
     }
     const enabled = input.enabled ?? current.enabled;
-    const willHaveKey = Boolean(newApiKey) || (current.hasKey && !switchedProvider);
+    // A stored key goes only where it was entered for, or a new URL could collect it.
+    const dropStoredKey = !newApiKey && (switchedProvider || (provider.editableBaseUrl && baseUrl !== current.baseUrl));
+    const willHaveKey = Boolean(newApiKey) || (current.hasKey && !dropStoredKey);
     if (enabled && provider.needsKey && !willHaveKey) {
       return { error: 'Add an API key to turn the advisor on.' };
     }
@@ -98,6 +101,7 @@ export class AdvisorSettingsValidator {
         baseUrl,
         model,
         ...(newApiKey ? { newApiKey } : {}),
+        dropStoredKey,
         monthlyCapUsd: cap,
         priceInPerMTok: priceIn,
         priceOutPerMTok: priceOut,

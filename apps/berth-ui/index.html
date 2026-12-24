@@ -23,6 +23,11 @@
         } catch (e) {
           theme = 'dark';
         }
+        try {
+          var brand = JSON.parse(localStorage.getItem('berth-branding'));
+          var title = brand && (brand.pageTitle || brand.name);
+          if (title) document.title = title;
+        } catch (e) {}
         var root = document.documentElement;
         root.classList.toggle('dark', theme === 'dark');
         root.style.colorScheme = theme;

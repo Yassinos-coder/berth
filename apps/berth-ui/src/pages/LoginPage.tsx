@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth, useLogin, useSetupState, useVerifyMfa } from '@/hooks/useAuth';
 import { useSsoInfo } from '@/hooks/useSso';
+import { useBrandName } from '@/hooks/useBranding';
 
 const credentialsSchema = z.object({
   email: z.string().email('Enter a valid email'),
@@ -25,6 +26,7 @@ const mfaSchema = z.object({
 type MfaForm = z.infer<typeof mfaSchema>;
 
 export function LoginPage() {
+  const brandName = useBrandName();
   const location = useLocation();
   const { isAuthenticated } = useAuth();
   const setup = useSetupState(!isAuthenticated);
@@ -115,7 +117,7 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      title="Sign in to Berth"
+      title={`Sign in to ${brandName}`}
       subtitle="Manage your servers and deployments"
       footer={
         <>

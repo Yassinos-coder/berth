@@ -109,8 +109,7 @@ test.describe('assigning an environment', () => {
 test.describe('managing environments', () => {
   test('creates an environment from settings', async ({ page }) => {
     const calls = await mockApi(page, { environments: ENVIRONMENTS });
-    await page.goto('/settings');
-    await page.getByRole('tab', { name: 'Environments' }).click();
+    await page.goto('/settings/general');
 
     await expect(page.getByText('Production', { exact: true }).first()).toBeVisible();
     await page.getByLabel('Environment name').fill('QA');
@@ -123,8 +122,7 @@ test.describe('managing environments', () => {
 
   test('does not allow deleting an environment that has services', async ({ page }) => {
     await mockApi(page, { environments: ENVIRONMENTS });
-    await page.goto('/settings');
-    await page.getByRole('tab', { name: 'Environments' }).click();
+    await page.goto('/settings/general');
     await expect(page.getByRole('button', { name: 'Delete Production' })).toBeDisabled();
   });
 });

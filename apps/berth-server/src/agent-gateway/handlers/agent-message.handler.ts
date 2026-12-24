@@ -22,10 +22,15 @@ import { VolumeUsageService } from '../volumes/volume-usage.service';
 import { EdgeTrafficService } from '../../metrics/services/edge-traffic.service';
 import { PendingDeployment } from './pending-deployment.util';
 import { BuildMarker } from '../buffers/build-marker.util';
+import { ServiceOwnership } from './service-ownership';
 
 @Injectable()
 export class AgentMessageHandler {
   private readonly logger = new Logger(AgentMessageHandler.name);
+  private readonly ownership = new ServiceOwnership(async (serviceId) => {
+    const service = await this.prisma.service.findUnique({ where: { id: serviceId }, select: { serverId: true } });
+    return service?.serverId ?? null;
+  });
 
   constructor(
     private readonly prisma: PrismaService,
@@ -43,6 +48,8 @@ export class AgentMessageHandler {
   ) {}
 
   async handle(serverId: string, message: AgentToPanel): Promise<void> {
+    if ('serviceId' in message && !(await this.ownership.owns(serverId, message.serviceId))) return;
+
     switch (message.type) {
       case 'Enrolled':
         await this.onEnrolled(serverId, message.serverSpecs);
@@ -110,7 +117,7 @@ export class AgentMessageHandler {
         await this.onReconcileResult(serverId, message.applied, message.failed, message.revisions ?? {});
         return;
       case 'BackupResult':
-        await this.onBackupResult(message);
+        await this.onBackupResult(serverId, message);
         return;
       case 'RestoreResult':
         await this.onRestoreResult(message);
@@ -180,10 +187,16 @@ export class AgentMessageHandler {
   }
 
   private async onBackupResult(
+    serverId: string,
     message: Extract<AgentToPanel, { type: 'BackupResult' }>,
   ): Promise<void> {
+    const owned = await this.prisma.backup.findFirst({
+      where: { id: message.backupId, service: { serverId } },
+      select: { id: true },
+    });
+    if (!owned) return;
     const backup = await this.prisma.backup.update({
-      where: { id: message.backupId },
+      where: { id: owned.id },
       data: {
         status: message.success ? BackupStatus.success : BackupStatus.failed,
         sizeBytes: message.sizeBytes ? BigInt(message.sizeBytes) : undefined,

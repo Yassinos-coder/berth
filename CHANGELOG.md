@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.31.0] - 2026-12-24
+
+### Added
+- Branding settings: change the product name, the browser tab title, the logo and the favicon (owners and admins).
+
+### Changed
+- Settings are split into sections listed under Settings in the sidebar, each with its own address.
+- Postgres and Redis now sit on a network only the panel's server can reach, so deployed apps cannot connect to them.
+- After a password reset with two-factor on, you sign in with the new password and your code.
+- Changing the AI advisor's base URL asks for the API key again.
+- Proxy host request header values can no longer contain `{` or `}`.
+
+### Fixed
+- Creating the GitHub App uses the panel domain set under Networking, not the address used at install.
+
+### Security
+- A service's root directory and Dockerfile path can no longer point outside the repository (agent 0.21.2). Without this, a deployer could read files of the server during a build. If people you do not fully trust had the deployer role, rotate the panel's secrets after updating.
+- Builds get a read-only GitHub token for their one repository, and the token is removed from the clone before the build.
+- Environment values are left out of Docker error messages.
+- Changing a member's role signs them out, so the old role stops working at once.
+- Signed-in users are rate limited on sign-in, password, two-factor, OAuth and device connect requests.
+- A password reset revokes API tokens and connected apps.
+- One server's agent can no longer report on another server's services, and re-enrolling or deleting a server cuts its connection.
+- A certificate renewal is only signed when the panel asked for it.
+- Viewers see only the host of notification webhook URLs, and only owners and admins can start a GitHub installation.
+- Invite and reset links are masked in the request log.
+
 ## [0.30.2] - 2026-12-24
 
 ### Fixed

@@ -71,7 +71,7 @@ export function useUpdatePanelHttpSettings() {
       queryClient.setQueryData(['system', 'panel-http-settings'], settings);
       notify.success(`HTTP access ${settings.enabled ? 'enabled' : 'disabled'}`);
       if (!settings.enabled && window.location.protocol !== 'https:') {
-        window.location.assign(`https://${settings.domain}/settings`);
+        window.location.assign(`https://${settings.domain}/settings/networking`);
       }
     },
     onError: (error) => notify.error('Could not update HTTP access', { description: error.message }),

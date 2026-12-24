@@ -307,7 +307,7 @@ export class AuthService {
     token: string,
     password: string,
     context: SessionContext,
-  ): Promise<SessionDto> {
+  ): Promise<SessionDto | null> {
     const record = await this.passwordResetTokens.findValidByHash(
       OpaqueTokenGenerator.hash(token),
     );
@@ -319,6 +319,9 @@ export class AuthService {
     const user = await this.users.updatePassword(record.userId, passwordHash);
     await this.passwordResetTokens.deleteForUser(record.userId);
     await this.sessions.deleteAll(record.userId);
+    await this.users.revokeTokens(record.userId);
+    // The link alone must not get past two-factor: they sign in with the new password and their code.
+    if (user.totpEnabled) return null;
     return this.buildSession(user, context);
   }
 

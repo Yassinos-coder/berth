@@ -19,7 +19,7 @@ export class GithubAppController {
   @Roles(Role.owner, Role.admin)
   @Get('manifest')
   manifest(@CurrentUser() user: AuthenticatedUser) {
-    return this.github.buildManifest(user.id);
+    return this.github.buildManifest(user.id, user.orgId);
   }
 
   @Public()
@@ -33,6 +33,7 @@ export class GithubAppController {
     response.redirect('/settings?github=created');
   }
 
+  @Roles(Role.owner, Role.admin)
   @Get('install')
   install(@CurrentUser() user: AuthenticatedUser) {
     return this.github.buildInstallUrl(user.orgId).then((url) => ({ url }));

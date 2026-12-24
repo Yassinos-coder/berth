@@ -1348,13 +1348,19 @@ impl DockerReconciler {
             )
             .into());
         }
-        let root = build
-            .root_directory
-            .as_deref()
-            .map(|path| work.join(path))
-            .unwrap_or(work.clone());
+        // The token must not travel into the build context with `.git`.
+        forget_clone_credentials(&work, repo).await?;
+        let root = match build.root_directory.as_deref() {
+            Some(path) => resolve_in_checkout(&work, &work, path)?,
+            None => work.clone(),
+        };
         let image = format!("berth-build-{}:{}", spec.id, spec_hash);
-        let dockerfile = build.dockerfile_path.as_deref().unwrap_or("Dockerfile");
+        let dockerfile = build
+            .dockerfile_path
+            .as_deref()
+            .unwrap_or("Dockerfile")
+            .trim_start_matches('/');
+        resolve_in_checkout(&work, &root, dockerfile)?;
         let railpack_version = installed_railpack_version().await;
         let engine = BuildEngine::select(
             &build.builder,
@@ -1642,8 +1648,8 @@ impl DockerReconciler {
 
         Err(format!(
             "docker {} failed: {}",
-            args.join(" "),
-            String::from_utf8_lossy(&output.stderr).trim()
+            redact_args(args),
+            redact_credentials(String::from_utf8_lossy(&output.stderr).trim())
         )
         .into())
     }
@@ -1660,7 +1666,7 @@ impl DockerReconciler {
             return Ok(());
         }
 
-        Err(format!("docker {} failed with status {status}", args.join(" ")).into())
+        Err(format!("docker {} failed with status {status}", redact_args(args)).into())
     }
 }
 
@@ -1823,7 +1829,7 @@ fn replica_index(service_id: &str, name: &str) -> Option<u32> {
 /// network. Docker DNS is case-insensitive and round-robins duplicate aliases,
 /// so a user service called "Postgres" would steal half of the panel's
 /// database connections.
-const PANEL_RESERVED_ALIASES: [&str; 8] = [
+const PANEL_RESERVED_ALIASES: [&str; 10] = [
     "postgres",
     "redis",
     "server",
@@ -1832,6 +1838,9 @@ const PANEL_RESERVED_ALIASES: [&str; 8] = [
     "berth-redis",
     "berth-server",
     "berth-ui",
+    // The panel trusts forwarding headers from the proxy under this name.
+    "berth-caddy",
+    "berth-sftpgo",
 ];
 
 fn service_network_aliases(spec: &ServiceSpec) -> Vec<String> {
@@ -1861,13 +1870,76 @@ fn env_value(spec: &ServiceSpec, key: &str) -> Option<String> {
         .map(|item| item.value.clone())
 }
 
+/// Hides the `user:password@` part of every URL in a message.
 pub(crate) fn redact_credentials(message: &str) -> String {
-    if let Some(at) = message.find("@github.com") {
-        if let Some(start) = message[..at].rfind("https://") {
-            return format!("{}https://***{}", &message[..start], &message[at..]);
+    let mut redacted = String::with_capacity(message.len());
+    let mut rest = message;
+    while let Some(scheme_end) = rest.find("://") {
+        let (head, tail) = rest.split_at(scheme_end + 3);
+        redacted.push_str(head);
+        let authority_end = tail
+            .find(|c: char| c == '/' || c.is_whitespace() || c == '\'' || c == '"')
+            .unwrap_or(tail.len());
+        match tail[..authority_end].rfind('@') {
+            Some(at) => {
+                redacted.push_str("***");
+                rest = &tail[at..];
+            }
+            None => rest = tail,
         }
     }
-    message.to_string()
+    redacted.push_str(rest);
+    redacted
+}
+
+/// A command line for an error message. Errors reach panel logs and
+/// notifications, so environment values are left out.
+fn redact_args(args: &[&str]) -> String {
+    let mut shown = Vec::with_capacity(args.len());
+    let mut is_env_value = false;
+    for arg in args {
+        shown.push(match arg.split_once('=') {
+            Some((key, _)) if is_env_value => format!("{key}=***"),
+            _ => redact_credentials(arg),
+        });
+        is_env_value = matches!(*arg, "-e" | "--env" | "--build-arg");
+    }
+    shown.join(" ")
+}
+
+/// Resolves a repository path from a service's settings, refusing anything
+/// that ends up outside the clone, whether by `..` or by a symlink in the
+/// repository. The agent is root, so a build context outside it would copy the
+/// host's files into an image.
+fn resolve_in_checkout(
+    checkout: &std::path::Path,
+    base: &std::path::Path,
+    path: &str,
+) -> Result<std::path::PathBuf, String> {
+    let relative = std::path::Path::new(path.trim_start_matches('/'));
+    let outside = || format!("\"{path}\" is outside the repository");
+    if relative.components().any(|part| {
+        !matches!(
+            part,
+            std::path::Component::Normal(_) | std::path::Component::CurDir
+        )
+    }) {
+        return Err(outside());
+    }
+    let joined = base.join(relative);
+    let resolved = match joined.canonicalize() {
+        Ok(resolved) => resolved,
+        // Nothing there, so nothing to escape through. The build reports it.
+        Err(_) if joined.symlink_metadata().is_err() => return Ok(joined),
+        Err(_) => return Err(outside()),
+    };
+    let root = checkout
+        .canonicalize()
+        .map_err(|error| format!("cannot read the clone: {error}"))?;
+    if !resolved.starts_with(&root) {
+        return Err(outside());
+    }
+    Ok(joined)
 }
 
 /// Docker's default `json-file` driver keeps container logs forever, so one
@@ -2020,6 +2092,23 @@ async fn checkout_commit(work: &std::path::Path, repo: &str, revision: &str) -> 
         Some(work),
     )
     .await
+}
+
+/// Rewrites the clone's remote without its token and drops the files that
+/// record the fetch URL.
+async fn forget_clone_credentials(work: &std::path::Path, repo: &str) -> AgentResult<()> {
+    let Ok(mut url) = reqwest::Url::parse(repo) else {
+        return Ok(());
+    };
+    if url.password().is_none() && url.username().is_empty() {
+        return Ok(());
+    }
+    let _ = url.set_password(None);
+    let _ = url.set_username("");
+    run_git(&["remote", "set-url", "origin", url.as_str()], Some(work)).await?;
+    let _ = tokio::fs::remove_file(work.join(".git/FETCH_HEAD")).await;
+    let _ = tokio::fs::remove_dir_all(work.join(".git/logs")).await;
+    Ok(())
 }
 
 fn redact_clone_error(stderr: &str) -> String {
@@ -3057,5 +3146,58 @@ mod railpack_build_tests {
         assert!(text.starts_with("real value, with = and spaces"), "{text}");
         assert!(text.contains("v26."), "{text}");
         assert!(!build_meta_dir("e2e").exists());
+    }
+}
+
+#[cfg(test)]
+mod containment_tests {
+    use super::{redact_args, redact_credentials, resolve_in_checkout};
+
+    fn checkout(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("berth-test-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("apps/web")).expect("temp checkout");
+        dir
+    }
+
+    #[test]
+    fn repository_paths_stay_inside_the_clone() {
+        let work = checkout("paths");
+        assert!(resolve_in_checkout(&work, &work, "apps/web").is_ok());
+        assert!(resolve_in_checkout(&work, &work, "/apps/web")
+            .unwrap()
+            .starts_with(&work));
+        assert!(resolve_in_checkout(&work, &work, "Dockerfile").is_ok());
+        assert!(resolve_in_checkout(&work, &work, "/")
+            .unwrap()
+            .starts_with(&work));
+        assert!(resolve_in_checkout(&work, &work, "..").is_err());
+        assert!(resolve_in_checkout(&work, &work, "apps/../../etc").is_err());
+        let _ = std::fs::remove_dir_all(work);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlink_out_of_the_clone_is_refused() {
+        let work = checkout("symlink");
+        std::os::unix::fs::symlink("/etc", work.join("host")).expect("symlink");
+        std::os::unix::fs::symlink("/no/such/file", work.join("dangling")).expect("symlink");
+        assert!(resolve_in_checkout(&work, &work, "host").is_err());
+        assert!(resolve_in_checkout(&work, &work, "host/hostname").is_err());
+        assert!(resolve_in_checkout(&work, &work, "dangling").is_err());
+        let _ = std::fs::remove_dir_all(work);
+    }
+
+    #[test]
+    fn errors_carry_no_secrets() {
+        let shown = redact_args(&["run", "-e", "DB_PASSWORD=hunter2", "--name", "web"]);
+        assert_eq!(shown, "run -e DB_PASSWORD=*** --name web");
+        assert_eq!(
+            redact_credentials("fetch https://x-access-token:ghs_abc@github.com/a/b.git and postgres://u:p@db/x failed"),
+            "fetch https://***@github.com/a/b.git and postgres://***@db/x failed"
+        );
+        assert_eq!(
+            redact_credentials("GET https://example.com/a@b"),
+            "GET https://example.com/a@b"
+        );
     }
 }

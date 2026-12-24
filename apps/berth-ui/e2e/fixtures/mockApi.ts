@@ -123,6 +123,7 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<Ap
   let configStatus: Record<string, unknown> = options.configStatus ?? { linked: false, inFile: true, overrides: [], missingSecrets: [] };
   const configDetection = options.configDetection ?? { found: false, path: 'berth.json', services: [], errors: [], warnings: [] };
   const calls: ApiCall[] = [];
+  let branding: unknown = { name: null, pageTitle: null, logo: null, favicon: null };
   const currentServer = { ...SERVER, ...server };
 
   await page.route('**/api/**', async (route) => {
@@ -143,6 +144,15 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<Ap
     }
     if (path === '/auth/setup-state') return json(route, setup);
     if (path === '/auth/register' && method === 'POST') return json(route, { user: { ...USER, role: 'owner' } });
+    if (path === '/auth/sso/config') {
+      const origin = 'https://panel.example.com';
+      return json(route, { config: null, endpoints: { redirectUri: `${origin}/sso/callback`, initiateLoginUri: `${origin}/sso/start`, backchannelLogoutUri: `${origin}/api/auth/sso/backchannel-logout` } });
+    }
+    if (path === '/branding' && method === 'GET') return json(route, branding);
+    if (path === '/branding' && method === 'PUT') {
+      branding = body;
+      return json(route, branding);
+    }
     if (path === '/environments' && method === 'GET') return json(route, environments);
     if (path === '/environments' && method === 'POST') return json(route, { id: 'env-new', ...(body as object) });
     if (path.startsWith('/environments/assign/') && method === 'PATCH') return json(route, { ok: true });

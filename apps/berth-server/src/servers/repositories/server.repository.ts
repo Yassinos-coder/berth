@@ -75,6 +75,7 @@ export class ServerRepository {
         bootstrapToken: token,
         bootstrapExpires: expires,
         status: AgentStatus.enrolling,
+        pendingCertSerial: null,
       },
     });
     if (result.count === 0) return null;

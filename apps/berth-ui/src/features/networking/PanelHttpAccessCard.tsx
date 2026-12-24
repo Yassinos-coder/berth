@@ -27,7 +27,7 @@ export function PanelHttpAccessCard({ settings, canManage, pending, error, onCha
           Berth verifies your HTTPS domain first. HTTP requests to the domain will still redirect to HTTPS.
         </p>
         {settings?.domain ? (
-          <p className="text-sm"><a className="text-primary underline underline-offset-4" href={`https://${settings.domain}/settings`}>Open secure panel</a></p>
+          <p className="text-sm"><a className="text-primary underline underline-offset-4" href={`https://${settings.domain}/settings/networking`}>Open secure panel</a></p>
         ) : <p className="text-sm text-muted-foreground">Configure a panel domain above before disabling HTTP access.</p>}
         {error ? <p role="alert" className="text-sm text-destructive">Could not load HTTP access settings. Try refreshing the page.</p> : null}
         {!canManage ? <p className="text-xs text-muted-foreground">Only organization owners and admins can change this setting.</p> : null}

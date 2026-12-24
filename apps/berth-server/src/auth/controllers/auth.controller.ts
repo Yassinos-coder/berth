@@ -194,12 +194,13 @@ export class AuthController {
     @Body() dto: ResetPasswordDto,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<{ user: AuthUserDto }> {
+  ): Promise<{ user: AuthUserDto | null }> {
     const session = await this.authService.resetPassword(
       dto.token,
       dto.password,
       sessionContext(req),
     );
+    if (!session) return { user: null };
     AuthCookies.setSession(res, session.token);
     return { user: session.user };
   }

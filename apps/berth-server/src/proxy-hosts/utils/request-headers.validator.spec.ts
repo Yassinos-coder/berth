@@ -19,3 +19,10 @@ describe('RequestHeadersValidator', () => {
     expect(RequestHeadersValidator.problem(many)).not.toBeNull();
   });
 });
+
+describe('RequestHeadersValidator placeholders', () => {
+  // Caddy expands {file.*} and {env.*} in header values, which would send its own files to the app.
+  it.each(['{file./data/caddy/key.pem}', 'x {env.SECRET}', '{'])('rejects %j', (value) => {
+    expect(RequestHeadersValidator.problem({ 'X-A': value })).not.toBeNull();
+  });
+});

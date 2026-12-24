@@ -11,6 +11,7 @@ import { MemberRepository } from '../repositories/member.repository';
 import { MemberMapper } from '../mappers/member.mapper';
 import { ActivityService } from '../../activity/activity.service';
 import { InviteTokenRepository } from '../../auth/repositories/invite-token.repository';
+import { SessionRepository } from '../../auth/repositories/session.repository';
 import { OpaqueTokenGenerator } from '../../common/utils/opaque-token.util';
 import type { AuthenticatedUser } from '../../common/interfaces';
 import type { MemberDto } from '../interfaces';
@@ -28,6 +29,7 @@ export class TeamService {
     private readonly repository: MemberRepository,
     private readonly activityService: ActivityService,
     private readonly inviteTokens: InviteTokenRepository,
+    private readonly sessions: SessionRepository,
   ) {}
 
   async list(orgId: string): Promise<MemberDto[]> {
@@ -80,6 +82,8 @@ export class TeamService {
       throw new ForbiddenException('The owner role cannot be changed');
     }
     const updated = await this.repository.updateRole(user.orgId, id, role);
+    // The role travels inside the session token, so old sessions would keep the old one.
+    await this.sessions.deleteAll(id);
     return MemberMapper.toDto(updated);
   }
 

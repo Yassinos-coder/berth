@@ -115,8 +115,8 @@ class AuthService extends BaseApiClient {
     );
   }
 
-  resetPassword(token: string, password: string): Promise<Session> {
-    return this.post<Session>('/reset-password', { token, password });
+  resetPassword(token: string, password: string): Promise<Session | { user: null }> {
+    return this.post<Session | { user: null }>('/reset-password', { token, password });
   }
 }
 

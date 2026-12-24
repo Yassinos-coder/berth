@@ -28,7 +28,7 @@ export class GettingStartedSteps {
         id: 'github',
         title: 'Connect GitHub',
         description: 'Deploy from a repository and redeploy on every push.',
-        to: '/settings',
+        to: '/settings/integrations',
         done: input.githubConnected,
       },
       {
@@ -49,7 +49,7 @@ export class GettingStartedSteps {
         id: 'alerts',
         title: 'Get notified',
         description: 'Send deploy failures and resource alerts to Slack, Discord or email.',
-        to: '/settings',
+        to: '/settings/notifications',
         done: input.channelCount > 0,
       },
     ];

@@ -6,6 +6,8 @@ import { CaService } from './ca.service';
 @Injectable()
 export class CertificateRenewalService {
   private readonly logger = new Logger(CertificateRenewalService.name);
+  // Only a renewal the panel asked for is signed, once. Lives as long as the agent socket does.
+  private readonly requested = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -14,10 +16,15 @@ export class CertificateRenewalService {
   ) {}
 
   request(serverId: string): void {
+    this.requested.add(serverId);
     this.registry.send(serverId, { type: 'RenewCertificate' });
   }
 
   async issue(serverId: string, csrPem: string): Promise<void> {
+    if (!this.requested.delete(serverId)) {
+      this.logger.warn(`renewal for ${serverId} rejected: the panel did not ask for one`);
+      return;
+    }
     let signed;
     try {
       signed = this.ca.signCsr(csrPem, serverId);

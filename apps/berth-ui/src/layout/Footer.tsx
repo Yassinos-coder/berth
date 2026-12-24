@@ -1,12 +1,14 @@
-﻿import { ArrowUpCircle, Loader2 } from 'lucide-react';
+import { ArrowUpCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/shared/CopyButton';
 import { useVersion, useStartUpdate } from '@/hooks/useSystemQueries';
 import { useAuth } from '@/hooks/useAuth';
+import { useBrandName } from '@/hooks/useBranding';
 
 const UPDATE_COMMAND = 'sudo berth-update';
 
 export function Footer() {
+  const brandName = useBrandName();
   const { data } = useVersion();
   const { user } = useAuth();
   const startUpdate = useStartUpdate();
@@ -15,7 +17,7 @@ export function Footer() {
   return (
     <footer className="border-border/60 text-muted-foreground mt-auto flex flex-col items-center justify-between gap-3 border-t px-4 py-3 text-xs sm:flex-row md:px-8">
       <span>
-        Berth
+        {brandName}
         {data ? ` v${data.version}` : ''}
         {data?.commit ? (
           <span className="text-muted-foreground/70"> · {data.commit}</span>

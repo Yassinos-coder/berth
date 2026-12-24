@@ -22,6 +22,14 @@ export class UserRepository {
     return (await this.prisma.ssoIdentity.count({ where: { userId, managed: true } })) > 0;
   }
 
+  /** Signs out every API token and connected app of an account. */
+  async revokeTokens(userId: string): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.oAuthGrant.deleteMany({ where: { userId } }),
+      this.prisma.apiToken.deleteMany({ where: { userId } }),
+    ]);
+  }
+
   createOwnerWithOrg(data: {
     name: string;
     email: string;

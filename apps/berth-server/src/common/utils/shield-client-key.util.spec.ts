@@ -65,3 +65,25 @@ describe('ShieldClientKey', () => {
     expect(ShieldClientKey.resolve(req, SECRET)).toBe('198.51.100.2');
   });
 });
+
+describe('ShieldClientKey on credential routes', () => {
+  const credential = (originalUrl: string, method = 'POST'): AnyRequest => ({
+    ...request({ cookie: session() }),
+    method,
+    originalUrl,
+  });
+
+  // Otherwise any viewer account could guess the owner's password without a limit.
+  it.each(['/api/auth/login', '/api/auth/login/verify-mfa', '/api/auth/reset-password', '/api/oauth/token', '/api/connect/start'])(
+    'counts a signed-in caller against their IP on %s',
+    (url) => {
+      expect(ShieldClientKey.isSignedIn(credential(url), SECRET)).toBe(false);
+      expect(ShieldClientKey.resolve(credential(url), SECRET)).toBe('203.0.113.7');
+    },
+  );
+
+  it('keeps dashboard reads and writes exempt', () => {
+    expect(ShieldClientKey.isSignedIn(credential('/api/auth/me', 'GET'), SECRET)).toBe(true);
+    expect(ShieldClientKey.isSignedIn(credential('/api/services/x/deploy'), SECRET)).toBe(true);
+  });
+});

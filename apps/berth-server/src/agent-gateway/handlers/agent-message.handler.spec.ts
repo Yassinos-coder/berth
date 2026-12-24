@@ -6,6 +6,7 @@ function build(options: { service?: object | null; deployment?: object | null; p
   const telemetry = { appendLog: vi.fn() };
   const prisma = {
     service: {
+      findUnique: vi.fn().mockResolvedValue({ serverId: 'srv' }),
       findFirst: vi.fn().mockResolvedValue(
         options.service === undefined ? { orgId: 'org1', name: 'web' } : options.service,
       ),
@@ -159,6 +160,14 @@ describe('AgentMessageHandler BuildProgress', () => {
   it('leaves it queued while the agent waits for a build slot', async () => {
     const { handler, prisma } = build();
     await handler.handle('srv', { type: 'BuildProgress', serviceId: 'svc1', stage: 'build', logChunk: '==> Waiting for a free build slot' });
+    expect(prisma.deployment.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('AgentMessageHandler ownership', () => {
+  it('ignores a message about a service on another server', async () => {
+    const { handler, prisma } = build();
+    await handler.handle('intruder', { type: 'BuildProgress', serviceId: 'svc1', stage: 'build', logChunk: '==> Build started' });
     expect(prisma.deployment.updateMany).not.toHaveBeenCalled();
   });
 });

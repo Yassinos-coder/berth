@@ -65,7 +65,7 @@ export function AdvisorPage() {
           description="Turn it on in Settings to get suggestions such as right-sizing memory or growing a nearly full disk."
           action={
             <Button asChild>
-              <Link to="/settings">Open settings</Link>
+              <Link to="/settings/resources">Open settings</Link>
             </Button>
           }
         />

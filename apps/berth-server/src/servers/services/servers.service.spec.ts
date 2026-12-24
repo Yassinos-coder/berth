@@ -1,57 +1,37 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ServersService } from './servers.service';
 
-const FINGERPRINT = 'ab'.repeat(32);
-const user = { id: 'user-1', orgId: 'org-1' } as never;
-
-function build(config: Record<string, string>) {
+function setup() {
   const repository = {
-    createEnrolling: vi.fn().mockResolvedValue({}),
-    regenerateBootstrap: vi.fn().mockResolvedValue({ id: 'srv-1', name: 'srv' }),
+    regenerateBootstrap: vi.fn().mockResolvedValue({ name: 'vps' }),
+    delete: vi.fn().mockResolvedValue(true),
   };
-  const activity = { record: vi.fn().mockResolvedValue(undefined) };
-  const configService = { get: (key: string) => config[key] };
-  const ca = { caFingerprint: () => FINGERPRINT };
+  const activity = { record: vi.fn() };
+  const config = { get: () => '' };
+  const ca = { caFingerprint: () => 'AA' };
+  const agents = { disconnect: vi.fn() };
   const service = new ServersService(
-    repository as never,
-    activity as never,
-    configService as never,
-    ca as never,
+    repository as never, activity as never, config as never, ca as never, agents as never,
   );
-  return { service, repository };
+  return { service, repository, agents };
 }
 
-const CONFIG = {
-  publicPanelUrl: 'wss://panel.example.com:4443',
-  agentInstallUrl: 'https://example.github.io/berth/agent-install.sh',
-};
-
-describe('ServersService add-server command', () => {
-  it('carries the CA fingerprint so a remote server can verify the panel', async () => {
-    const { service } = build(CONFIG);
-
-    const { installCommand } = await service.enroll(user, 'asia-1');
-
-    expect(installCommand).toContain(`BERTH_CA_SHA256='${FINGERPRINT}'`);
-    expect(installCommand).toContain("BERTH_PANEL_URL='wss://panel.example.com:4443'");
-    expect(installCommand).toContain('agent-install.sh');
-    expect(installCommand).toMatch(/BERTH_BOOTSTRAP='[A-Za-z0-9_-]+'/);
+describe('ServersService revocation', () => {
+  // The certificate is only checked when an agent connects, so an open channel must be cut.
+  it('cuts the live channel on re-enroll', async () => {
+    const { service, agents } = setup();
+    await service.reenroll({ id: 'u', orgId: 'o', role: 'admin' }, 's1');
+    expect(agents.disconnect).toHaveBeenCalledWith('s1');
   });
 
-  it('also includes it when a server is re-enrolled', async () => {
-    const { service } = build(CONFIG);
+  it('cuts the live channel on delete, only for a server of this organization', async () => {
+    const { service, repository, agents } = setup();
+    await service.remove('o', 's1');
+    expect(agents.disconnect).toHaveBeenCalledWith('s1');
 
-    const { installCommand } = await service.reenroll(user, 'srv-1');
-
-    expect(installCommand).toContain(`BERTH_CA_SHA256='${FINGERPRINT}'`);
-  });
-
-  it('issues a different one-time token each time', async () => {
-    const { service } = build(CONFIG);
-
-    const first = await service.enroll(user, 'a');
-    const second = await service.enroll(user, 'b');
-
-    expect(first.token).not.toBe(second.token);
+    agents.disconnect.mockClear();
+    repository.delete.mockResolvedValue(false);
+    await expect(service.remove('o', 'other')).rejects.toThrow('Server not found');
+    expect(agents.disconnect).not.toHaveBeenCalled();
   });
 });

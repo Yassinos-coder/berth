@@ -65,7 +65,7 @@ interface ManifestConversion {
 @Injectable()
 export class GithubAppService {
   private readonly logger = new Logger(GithubAppService.name);
-  private readonly tokenCache = new Map<number, CachedToken>();
+  private readonly tokenCache = new Map<string, CachedToken>();
   private readonly pendingInstalls = new Map<string, PendingState>();
   private readonly pendingManifests = new Map<string, PendingState>();
 
@@ -92,9 +92,9 @@ export class GithubAppService {
     };
   }
 
-  buildManifest(userId: string): GithubManifestDto {
+  async buildManifest(userId: string, orgId: string): Promise<GithubManifestDto> {
     const state = this.mintState(this.pendingManifests, userId);
-    const base = this.panelBaseUrl();
+    const base = await this.panelBaseUrl(orgId);
     const manifest = {
       name: `Berth ${randomUUID().slice(0, 8)}`,
       url: base,
@@ -310,7 +310,11 @@ export class GithubAppService {
   }
 
   async cloneUrl(orgId: string, fullName: string): Promise<string> {
-    const token = await this.tokenForOrg(orgId);
+    // This token reaches the build server, so it opens this one repository, read-only.
+    const token = await this.tokenForOrg(orgId, fullName).catch((error: Error) => {
+      this.logger.warn(`no token for ${fullName}, cloning without one: ${error.message}`);
+      return null;
+    });
     if (!token) return `https://github.com/${fullName}.git`;
     return `https://x-access-token:${token}@github.com/${fullName}.git`;
   }
@@ -391,26 +395,36 @@ export class GithubAppService {
     return this.config.get('jwtSecret', { infer: true });
   }
 
-  private panelBaseUrl(): string {
+  /**
+   * The domain set under Settings > Networking wins: GitHub keeps these
+   * addresses, and the install-time one is a bare IP over HTTP.
+   */
+  private async panelBaseUrl(orgId: string): Promise<string> {
+    const domain = await this.apps.panelDomain(orgId);
+    if (domain) return `https://${domain}`;
     return this.config.get('corsOrigin', { infer: true }).replace(/\/+$/, '');
   }
 
-  private async tokenForOrg(orgId: string): Promise<string | null> {
+  private async tokenForOrg(orgId: string, repository?: string): Promise<string | null> {
     const installation = await this.installations.findByOrg(orgId);
     if (!installation) return null;
-    return this.installationToken(installation.installationId);
+    return this.installationToken(installation.installationId, repository);
   }
 
-  private async installationToken(installationId: number): Promise<string> {
-    const cached = this.tokenCache.get(installationId);
+  private async installationToken(installationId: number, repository?: string): Promise<string> {
+    const key = `${installationId}:${repository ?? ''}`;
+    const cached = this.tokenCache.get(key);
     if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
 
     const data = await this.appRequest<{ token: string; expires_at: string }>(
       `/app/installations/${installationId}/access_tokens`,
       'POST',
+      repository
+        ? { repositories: [repository.split('/').pop()], permissions: { contents: 'read' } }
+        : undefined,
     );
 
-    this.tokenCache.set(installationId, {
+    this.tokenCache.set(key, {
       token: data.token,
       expiresAt: new Date(data.expires_at).getTime(),
     });
@@ -430,8 +444,9 @@ export class GithubAppService {
   private async appRequest<T>(
     path: string,
     method: 'GET' | 'POST' = 'GET',
+    body?: unknown,
   ): Promise<T> {
-    return this.request<T>(path, method, `Bearer ${await this.appJwt()}`);
+    return this.request<T>(path, method, `Bearer ${await this.appJwt()}`, body);
   }
 
   private installationRequest<T>(token: string, path: string): Promise<T> {
@@ -442,6 +457,7 @@ export class GithubAppService {
     path: string,
     method: 'GET' | 'POST',
     authorization?: string,
+    body?: unknown,
   ): Promise<T> {
     const headers: Record<string, string> = {
       Accept: 'application/vnd.github+json',
@@ -453,12 +469,12 @@ export class GithubAppService {
     const response = await fetch(`${GITHUB_API}${path}`, {
       method,
       headers,
+      body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(10_000),
     });
 
     if (!response.ok) {
-      const body = await response.text();
-      this.logger.warn(`GitHub ${method} ${path} → ${response.status}: ${body}`);
+      this.logger.warn(`GitHub ${method} ${path} → ${response.status}: ${await response.text()}`);
       throw new Error(`GitHub API ${response.status}`);
     }
 

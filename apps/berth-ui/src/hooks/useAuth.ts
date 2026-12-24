@@ -8,6 +8,7 @@ import {
 } from '@/services/authService';
 import { useAuthStore } from '@/store/authStore';
 import { notify } from '@/lib/toast';
+import { useBrandName } from '@/hooks/useBranding';
 
 export function useAuth() {
   const { user, setUser, clearSession } = useAuthStore();
@@ -113,6 +114,7 @@ export function useInvitePreview(token: string | undefined) {
 }
 
 export function useAcceptInvite() {
+  const brandName = useBrandName();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const setUser = useAuthStore((s) => s.setUser);
@@ -122,7 +124,7 @@ export function useAcceptInvite() {
     onSuccess: ({ user }) => {
       setUser(user);
       qc.setQueryData(['auth', 'me'], user);
-      notify.success(`Welcome to Berth, ${user.name}`);
+      notify.success(`Welcome to ${brandName}, ${user.name}`);
       navigate('/');
     },
     onError: (error) =>
@@ -157,6 +159,12 @@ export function useResetPassword() {
     mutationFn: ({ token, password }: { token: string; password: string }) =>
       authService.resetPassword(token, password),
     onSuccess: ({ user }) => {
+      // With two-factor on, the link does not sign them in: the sign-in screen asks for the code.
+      if (!user) {
+        notify.success('Password updated. Sign in with your new password.');
+        navigate('/login');
+        return;
+      }
       setUser(user);
       qc.setQueryData(['auth', 'me'], user);
       notify.success('Password updated');

@@ -2,8 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mockApi } from './fixtures/mockApi';
 
 async function openAlerts(page: Page) {
-  await page.goto('/settings');
-  await page.getByRole('tab', { name: 'Resources' }).click();
+  await page.goto('/settings/resources');
   await expect(page.getByText('Send resource alerts')).toBeVisible();
 }
 

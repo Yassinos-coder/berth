@@ -1,6 +1,7 @@
+import { useBranding } from '@/hooks/useBranding';
 import { cn } from '@/lib/utils';
 
-function CleatMark({ className }: { className?: string }) {
+export function CleatMark({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 32 32"
@@ -26,17 +27,20 @@ export function BrandMark({
   collapsed?: boolean;
   className?: string;
 }) {
+  const { data } = useBranding();
   return (
-    <div className={cn('flex items-center gap-2.5', className)}>
-      <div className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg shadow-sm">
-        <CleatMark className="size-5" aria-hidden="true" />
-      </div>
-      {!collapsed ? (
-        <div className="leading-none">
-          <span className="font-display text-xl font-bold tracking-tight">
-            berth
-          </span>
+    <div className={cn('flex min-w-0 items-center gap-2.5', className)}>
+      {data?.logo ? (
+        <img src={data.logo} alt={collapsed ? data.name || 'Berth' : ''} className="size-8 shrink-0 object-contain" />
+      ) : (
+        <div className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg shadow-sm">
+          <CleatMark className="size-5" aria-hidden="true" />
         </div>
+      )}
+      {!collapsed ? (
+        <span className="font-display min-w-0 truncate text-xl leading-tight font-bold tracking-tight" title={data?.name ?? undefined}>
+          {data?.name || 'berth'}
+        </span>
       ) : null}
     </div>
   );

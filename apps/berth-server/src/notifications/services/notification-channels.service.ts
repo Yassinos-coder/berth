@@ -12,9 +12,9 @@ export class NotificationChannelsService {
     private readonly secretCipher: SecretCipher,
   ) {}
 
-  async list(orgId: string): Promise<NotificationChannelDto[]> {
+  async list(orgId: string, canManage: boolean): Promise<NotificationChannelDto[]> {
     const channels = await this.repository.listByOrg(orgId);
-    return channels.map(NotificationChannelMapper.toDto);
+    return channels.map((channel) => NotificationChannelMapper.toDto(channel, canManage));
   }
 
   async create(
@@ -38,7 +38,7 @@ export class NotificationChannelsService {
       emailFrom: dto.emailFrom,
       emailTo: dto.emailTo,
     });
-    return NotificationChannelMapper.toDto(channel);
+    return NotificationChannelMapper.toDto(channel, true);
   }
 
   async setEnabled(

@@ -72,3 +72,18 @@ describe('AdvisorSettingsValidator', () => {
     expect(V.validate({ priceInPerMTok: 4 }, tuned).update).toMatchObject({ priceInPerMTok: 4, priceOutPerMTok: 19 });
   });
 });
+
+describe('AdvisorSettingsValidator stored key', () => {
+  // Otherwise an admin could point the stored key at their own server and read it.
+  it('is not carried over to a different base URL', () => {
+    const custom = { ...current, provider: 'custom', baseUrl: 'https://llm.example.com/v1', model: 'm', hasKey: true, enabled: true };
+    const { update, error } = V.validate({ baseUrl: 'https://evil.example.org/v1', enabled: false }, custom);
+    expect(error).toBeUndefined();
+    expect(update?.dropStoredKey).toBe(true);
+  });
+
+  it('is kept when the base URL does not change', () => {
+    const { update } = V.validate({ monthlyCapUsd: 10 }, { ...current, hasKey: true });
+    expect(update?.dropStoredKey).toBe(false);
+  });
+});

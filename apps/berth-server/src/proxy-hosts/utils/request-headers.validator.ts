@@ -16,7 +16,8 @@ export class RequestHeadersValidator {
     for (const [name, value] of entries) {
       if (!HEADER_NAME.test(name)) return `Invalid header name "${name}"`;
       if (RESERVED.has(name.toLowerCase())) return `Header "${name}" cannot be set`;
-      if (typeof value !== 'string' || value.length > 512 || !HEADER_VALUE.test(value)) {
+      // Braces are Caddy placeholders, which can read the proxy's own files and environment.
+      if (typeof value !== 'string' || value.length > 512 || !HEADER_VALUE.test(value) || /[{}]/.test(value)) {
         return `Invalid value for header "${name}"`;
       }
     }

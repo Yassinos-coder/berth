@@ -31,6 +31,12 @@ export class AgentRegistry {
     }
   }
 
+  /** Cuts a server's live channel, for when its certificate stops being accepted. */
+  disconnect(serverId: string): void {
+    this.sockets.get(serverId)?.terminate();
+    this.sockets.delete(serverId);
+  }
+
   isOnline(serverId: string): boolean {
     return this.sockets.has(serverId);
   }

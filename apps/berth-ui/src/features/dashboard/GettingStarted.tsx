@@ -11,6 +11,7 @@ import { useNotificationChannels } from '@/hooks/useNotificationChannels';
 import { useProxyHosts } from '@/hooks/useProxyHostsQueries';
 import { useServices } from '@/hooks/useServicesQueries';
 import { GettingStartedSteps } from '@/features/dashboard/utils/gettingStartedSteps';
+import { useBrandName } from '@/hooks/useBranding';
 
 const DISMISS_KEY = 'berth.gettingStarted.dismissed';
 
@@ -31,6 +32,7 @@ function writeDismissed() {
 }
 
 export function GettingStarted() {
+  const brandName = useBrandName();
   const [dismissed, setDismissed] = useState(readDismissed);
   const stats = useDashboardStats();
   const github = useGithubStatus();
@@ -59,7 +61,7 @@ export function GettingStarted() {
       <CardHeader className="flex flex-row items-start justify-between gap-4">
         <div className="space-y-1">
           <CardTitle id="getting-started-title" className="text-base">
-            Get started with Berth
+            Get started with {brandName}
           </CardTitle>
           <p className="text-muted-foreground text-sm">
             {completed} of {steps.length} done
