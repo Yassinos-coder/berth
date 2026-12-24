@@ -35,32 +35,37 @@ export function ServiceCard({
         : [];
 
   return (
-    <div className="group grid">
-      <Card className="hover:border-primary/50 relative gap-4 p-5 transition-[border-color,translate] duration-200 hover:-translate-y-0.5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <Icon className="text-muted-foreground size-5 shrink-0" aria-hidden="true" />
-            <div className="min-w-0">
-              <p className="group-hover:text-primary font-display truncate text-lg font-semibold transition-colors">
-                <Link
-                  to={`/services/${service.id}`}
-                  className="focus-visible:after:ring-ring/50 outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-[3px]"
-                >
-                  {service.name}
-                </Link>
-              </p>
-              <p className="text-muted-foreground flex items-center gap-1 truncate text-xs">
-                {service.prNumber ? (
-                  <>
-                    <GitPullRequest className="size-3" aria-hidden="true" />
-                    Preview #{service.prNumber}
-                  </>
-                ) : (
-                  label
-                )}
-              </p>
-            </div>
+    <div className="group grid min-w-0">
+      <Card className="hover:border-primary/50 relative min-w-0 gap-3 p-5 transition-[border-color,translate] duration-200 hover:-translate-y-0.5">
+        <div className="flex min-w-0 items-start gap-3">
+          <Icon className="text-muted-foreground mt-1 size-5 shrink-0" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <p
+              className="group-hover:text-primary font-display truncate text-lg font-semibold transition-colors"
+              title={service.name}
+            >
+              <Link
+                to={`/services/${service.id}`}
+                className="focus-visible:after:ring-ring/50 outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-[3px]"
+              >
+                {service.name}
+              </Link>
+            </p>
+            <p className="text-muted-foreground flex items-center gap-1 text-xs">
+              {service.prNumber ? (
+                <>
+                  <GitPullRequest className="size-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">Preview #{service.prNumber}</span>
+                </>
+              ) : (
+                <span className="truncate">{label}</span>
+              )}
+            </p>
           </div>
+        </div>
+
+        {/* Their own row, on every card: a second badge never takes width from the name or adds a line. */}
+        <div className="flex">
           <ServiceStateBadge state={service.state} activeDeployment={service.activeDeployment} />
         </div>
 
@@ -81,10 +86,6 @@ export function ServiceCard({
             </Badge>
           ) : null}
         </p>
-
-        {service.activeDeployment === 'building' || service.activeDeployment === 'deploying' ? (
-          <div className="bg-muted working-bar h-1 overflow-hidden rounded-full" aria-hidden="true" />
-        ) : null}
 
         {shownDomains.length > 0 ? (
           <div className="flex flex-col gap-0.5">
@@ -126,17 +127,24 @@ export function ServiceCard({
           </Tooltip>
         ) : null}
 
-        <div className="border-border/60 text-muted-foreground mt-auto flex items-center gap-4 border-t pt-3 font-mono text-xs">
-          <span className="inline-flex items-center gap-1">
-            <Server className="size-3.5" aria-hidden="true" />
-            {service.serverName}
+        <div className="border-border/60 text-muted-foreground relative mt-auto flex items-center gap-4 border-t pt-3 font-mono text-xs">
+          {/* Drawn over the divider, so a deploy starting or ending moves nothing. */}
+          {service.activeDeployment === 'building' || service.activeDeployment === 'deploying' ? (
+            <div
+              className="bg-muted working-bar absolute inset-x-0 -top-0.5 h-[3px] overflow-hidden rounded-full"
+              aria-hidden="true"
+            />
+          ) : null}
+          <span className="inline-flex min-w-0 items-center gap-1">
+            <Server className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{service.serverName}</span>
           </span>
           <span className="inline-flex items-center gap-1">
-            <Cpu className="size-3.5" aria-hidden="true" />
+            <Cpu className="size-3.5 shrink-0" aria-hidden="true" />
             {Format.percent(service.usage.cpuPct)}
           </span>
           <span className="inline-flex items-center gap-1">
-            <MemoryStick className="size-3.5" aria-hidden="true" />
+            <MemoryStick className="size-3.5 shrink-0" aria-hidden="true" />
             {Format.bytes(service.usage.memMb)}
           </span>
         </div>

@@ -87,10 +87,10 @@ export function ServicesPage() {
   const filtering = Boolean(query) || kind !== 'all' || environmentFilter !== 'all';
 
   const renderCards = (items: typeof filtered) => (
-    <div className="stagger grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div className="stagger grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-4">
       {items.map((svc) => (
         // Cards glide to their new place when a filter or a status changes the order.
-        <m.div key={svc.id} layout="position" className="grid">
+        <m.div key={svc.id} layout="position" className="grid min-w-0">
           <ServiceCard service={svc} hosts={hostsByService.get(svc.id)} />
         </m.div>
       ))}
@@ -180,7 +180,7 @@ export function ServicesPage() {
         error={error}
         onRetry={() => refetch()}
         loadingFallback={
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-4">
             {Array.from({ length: 6 }).map((_, i) => (
               <Skeleton key={i} className="h-44" />
             ))}
