@@ -255,6 +255,19 @@ pub struct PanelRoute {
     pub domain: String,
 }
 
+/// The panel's own addresses the edge answers on, apart from the application routes.
+#[derive(Clone, Debug, Default)]
+pub struct PanelSites {
+    pub panel: Option<PanelRoute>,
+    pub status_domains: Vec<String>,
+}
+
+impl PanelSites {
+    pub fn is_empty(&self) -> bool {
+        self.panel.is_none() && self.status_domains.is_empty()
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum PanelToAgent {
@@ -264,6 +277,9 @@ pub enum PanelToAgent {
         proxies: Vec<ProxyRoute>,
         #[serde(default)]
         panel: Option<PanelRoute>,
+        /// Domains that serve only a public status page.
+        #[serde(rename = "statusDomains", default)]
+        status_domains: Vec<String>,
         #[serde(rename = "forceServiceIds", default)]
         force_service_ids: Vec<String>,
         #[serde(rename = "correlationId", default)]

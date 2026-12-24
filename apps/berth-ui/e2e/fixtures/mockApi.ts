@@ -72,6 +72,8 @@ export interface ApiCall {
 
 export interface MockOptions {
   authenticated?: boolean;
+  statusPages?: unknown[];
+  incidents?: unknown[];
   services?: unknown[];
   githubConnected?: boolean;
   proxyHosts?: unknown[];
@@ -255,6 +257,11 @@ export async function mockApi(page: Page, options: MockOptions = {}): Promise<Ap
     if (proxyHost && method === 'PATCH') return json(route, { ...proxyHost, ...(body as object) });
     if (proxyHost && method === 'DELETE') return route.fulfill({ status: 204 });
 
+    if (path === '/status-host' || path.startsWith('/status/')) return json(route, PUBLIC_STATUS);
+    if (path === '/status-pages/dns-check') return json(route, { domain: url.searchParams.get('domain'), resolved: [], ...dns });
+    if (path === '/status-pages' && method === 'GET') return json(route, options.statusPages ?? []);
+    if (path === '/incidents' && method === 'GET') return json(route, options.incidents ?? []);
+
     if (method === 'GET') return json(route, []);
     return json(route, {});
   });
@@ -272,4 +279,64 @@ export const PROXY_HOST = {
   ssl: true,
   forceHttps: true,
   createdAt: new Date().toISOString(),
+};
+
+export const STATUS_PAGE = {
+  id: 'sp1',
+  title: 'Harbour status',
+  slug: 'harbour',
+  description: 'Live state of our website and API.',
+  domain: null,
+  published: true,
+  serviceIds: ['svc-web', 'svc-db'],
+  serviceNames: { 'svc-web': 'Website' },
+};
+
+const update = (id: string, status: string, message: string, createdAt: string) => ({ id, status, message, createdAt });
+
+export const INCIDENT = {
+  id: 'inc1',
+  statusPageId: 'sp1',
+  statusPageTitle: 'Harbour status',
+  title: 'Checkout is slow',
+  status: 'identified',
+  impact: 'minor',
+  serviceIds: ['svc-web'],
+  createdAt: '2026-12-24T09:10:00Z',
+  resolvedAt: null,
+  updates: [
+    update('u2', 'identified', 'A slow database query is behind it. A fix is on the way.', '2026-12-24T09:40:00Z'),
+    update('u1', 'investigating', 'Some orders take longer than usual to confirm.', '2026-12-24T09:10:00Z'),
+  ],
+};
+
+const history = (bad: Record<number, number>) => ({
+  percent: 99.98,
+  days: Array.from({ length: 90 }, (_, index) => ({
+    day: new Date(Date.UTC(2026, 8, 26) + index * 86_400_000).toISOString().slice(0, 10),
+    percent: index < 12 ? null : (bad[index] ?? 100),
+  })),
+});
+
+export const PUBLIC_STATUS = {
+  title: 'Harbour status',
+  description: 'Live state of our website and API.',
+  overall: 'degraded',
+  services: [
+    { id: 'svc-web', name: 'Website', health: 'degraded', uptime: history({ 61: 99.4, 89: 97.1 }) },
+    { id: 'svc-db', name: 'Orders database', health: 'operational', uptime: history({ 40: 92 }) },
+  ],
+  incidents: [
+    { ...INCIDENT, services: ['Website'] },
+    {
+      id: 'inc0',
+      title: 'Database maintenance',
+      status: 'resolved',
+      impact: 'maintenance',
+      services: ['Orders database'],
+      createdAt: '2026-12-10T01:00:00Z',
+      resolvedAt: '2026-12-10T01:30:00Z',
+      updates: [update('u3', 'resolved', 'The upgrade finished and everything is back.', '2026-12-10T01:30:00Z')],
+    },
+  ],
 };

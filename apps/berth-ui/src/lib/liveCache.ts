@@ -23,6 +23,8 @@ const AFFECTED: Record<LiveEntity, ((key: QueryKey) => boolean)[]> = {
   config: [isConfig],
   advisor: [startsWith('advisor')],
   usage: [isServiceRecord, startsWith('dashboard')],
+  statusPages: [startsWith('statusPages'), startsWith('incidents')],
+  incidents: [startsWith('incidents')],
 };
 
 /** Applies a live message to the query cache. */

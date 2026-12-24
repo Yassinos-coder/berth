@@ -94,6 +94,9 @@ export class SystemService {
           'That domain is already assigned to an application proxy host',
         );
       }
+      if (await this.prisma.statusPage.findFirst({ where: { domain }, select: { id: true } })) {
+        throw new BadRequestException('That domain already serves a status page');
+      }
     }
 
     let organization: { panelDomain: string | null };

@@ -40,4 +40,8 @@ export class PanelHttpRepository {
       });
     });
   }
+
+  async isStatusDomain(orgId: string, domain: string): Promise<boolean> {
+    return (await this.prisma.statusPage.count({ where: { orgId, domain, published: true } })) > 0;
+  }
 }

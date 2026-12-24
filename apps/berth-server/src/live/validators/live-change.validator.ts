@@ -12,6 +12,8 @@ const ENTITIES: Record<string, LiveEntity> = {
   ConfigStack: 'config',
   AdvisorFinding: 'advisor',
   AdvisorRun: 'advisor',
+  StatusPage: 'statusPages',
+  StatusIncident: 'incidents',
 };
 
 export class LiveChangeValidator {

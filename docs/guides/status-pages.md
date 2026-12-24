@@ -1,0 +1,29 @@
+# Status pages and incidents
+
+A status page shows the people who use your software what is up, what is not, and what you are doing about it. No sign-in is needed to read it.
+
+## Create a page
+
+Open **Settings → Networking → New status page** (owners and admins).
+
+- **Title** and **Address**: the page is served at `/status/<address>` on the panel.
+- **Services shown**: pick them one by one, and change the list later. Give a service a **public name** to hide its internal one.
+- **Custom domain** (optional): see below.
+- **Page is online**: turn it off to take the page down without losing its history.
+
+## Custom domain
+
+1. Add an `A` record for the domain, for example `status.example.com`, pointing at the **panel server**.
+2. Enter the domain on the status page and save. Ports 80 and 443 must be open; the certificate is issued automatically.
+
+That domain shows only the status page. The proxy answers 404 to everything else there, including the sign-in page and the API. A domain already used by the panel or by a proxy host is refused.
+
+## Report an incident
+
+Open **Incidents** in the sidebar and choose **Report incident** (owners, admins and deployers). Set the impact, the status and the affected services, and write the message visitors will read.
+
+Post updates as you learn more. An update with the status **Resolved** closes the incident. The page shows open incidents and those resolved in the last 30 days. Deleting an incident (owners and admins) removes it and its history.
+
+## Uptime history
+
+Each service on a published page is checked once a minute and the result is kept per day (UTC) for 90 days. History starts when the service is first added to a page. A redeploy does not count as downtime; a crashed, stopped or unhealthy service, or an offline server, does.

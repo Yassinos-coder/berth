@@ -6,12 +6,7 @@ import { LazyMotion, MotionConfig } from 'motion/react';
 import { queryClient } from '@/lib/queryClient';
 import { Toaster } from '@/components/ui/sonner';
 import { App } from '@/App';
-import '@fontsource-variable/bricolage-grotesque';
-import '@fontsource/ibm-plex-sans/400.css';
-import '@fontsource/ibm-plex-sans/500.css';
-import '@fontsource/ibm-plex-sans/600.css';
-import '@fontsource/ibm-plex-mono/400.css';
-import '@/index.css';
+import '@/fonts';
 
 const loadMotionFeatures = () => import('@/lib/motionFeatures').then((m) => m.default);
 

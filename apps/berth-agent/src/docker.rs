@@ -9,7 +9,7 @@ use tokio::sync::{mpsc, Mutex, Semaphore};
 
 use crate::build_engine::{BuildEngine, InstalledBuilders, INSTALL_HINT};
 use crate::protocol::{
-    FailedApply, PanelRoute, ProxyRoute, RegistryAuth, RestartPolicy, ServiceSource, ServiceSpec,
+    FailedApply, PanelSites, ProxyRoute, RegistryAuth, RestartPolicy, ServiceSource, ServiceSpec,
     ServiceState,
 };
 use crate::railpack::{Railpack, RailpackBuild, BUILT_IN_BUILDER, DEDICATED_BUILDER};
@@ -90,14 +90,14 @@ impl DockerReconciler {
     pub async fn prepare_host(
         &self,
         proxies: &[ProxyRoute],
-        panel: Option<&PanelRoute>,
+        sites: &PanelSites,
         busy: &HashSet<String>,
     ) -> AgentResult<Vec<String>> {
         self.heal_orphaned_next_containers(busy).await?;
         let _ = self.sweep_drained_containers().await;
 
         // Upstreams resolve lazily, so routes do not wait for any build.
-        if let Err(error) = self.ensure_proxy(proxies, panel).await {
+        if let Err(error) = self.ensure_proxy(proxies, sites).await {
             eprintln!("[berth-agent] proxy reconcile failed: {error}");
         }
 
@@ -395,17 +395,13 @@ impl DockerReconciler {
         Ok(())
     }
 
-    async fn ensure_proxy(
-        &self,
-        proxies: &[ProxyRoute],
-        panel: Option<&PanelRoute>,
-    ) -> AgentResult<()> {
-        if proxies.is_empty() && panel.is_none() {
+    async fn ensure_proxy(&self, proxies: &[ProxyRoute], sites: &PanelSites) -> AgentResult<()> {
+        if proxies.is_empty() && sites.is_empty() {
             let _ = self.docker(&["rm", "-f", CADDY_CONTAINER]).await;
             return Ok(());
         }
 
-        let config = build_caddy_config(proxies, panel);
+        let config = build_caddy_config(proxies, sites);
         tokio::fs::create_dir_all(CADDY_CONFIG_DIR).await?;
         let config_path = format!("{CADDY_CONFIG_DIR}/caddy.json");
         tokio::fs::write(&config_path, serde_json::to_vec_pretty(&config)?).await?;
@@ -2268,7 +2264,61 @@ fn edge_logging() -> serde_json::Value {
     })
 }
 
-fn build_caddy_config(proxies: &[ProxyRoute], panel: Option<&PanelRoute>) -> serde_json::Value {
+/// Everything a status page domain may request: the page, its files and two public endpoints.
+/// Nothing else of the panel is reachable through that address.
+const STATUS_PAGE_PATHS: &[&str] = &[
+    "/status.html",
+    "/assets/*",
+    "/favicon.svg",
+    "/favicon-32.png",
+    "/favicon.ico",
+    "/api/status-host",
+    "/api/branding",
+];
+
+fn https_redirect(domain: &str) -> serde_json::Value {
+    serde_json::json!({
+        "match": [{ "host": [domain], "protocol": "http" }],
+        "handle": [strip_identifying_headers(), {
+            "handler": "static_response",
+            "status_code": 308,
+            "headers": { "Location": [format!("https://{domain}{{http.request.uri}}")] }
+        }],
+        "terminal": true
+    })
+}
+
+fn panel_ui_proxy() -> serde_json::Value {
+    serde_json::json!({ "handler": "reverse_proxy", "upstreams": [{ "dial": "berth-ui:80" }] })
+}
+
+fn status_page_routes(domain: &str) -> [serde_json::Value; 4] {
+    use serde_json::json;
+
+    let read = ["GET", "HEAD"];
+    [
+        https_redirect(domain),
+        json!({
+            "match": [{ "host": [domain], "method": read, "path": ["/"] }],
+            "handle": [
+                strip_identifying_headers(),
+                { "handler": "rewrite", "uri": "/status.html" },
+                panel_ui_proxy()
+            ]
+        }),
+        json!({
+            "match": [{ "host": [domain], "method": read, "path": STATUS_PAGE_PATHS }],
+            "handle": [strip_identifying_headers(), panel_ui_proxy()]
+        }),
+        json!({
+            "match": [{ "host": [domain] }],
+            "handle": [{ "handler": "static_response", "status_code": 404 }],
+            "terminal": true
+        }),
+    ]
+}
+
+fn build_caddy_config(proxies: &[ProxyRoute], sites: &PanelSites) -> serde_json::Value {
     use serde_json::json;
 
     let mut sorted: Vec<&ProxyRoute> = proxies.iter().collect();
@@ -2294,24 +2344,16 @@ fn build_caddy_config(proxies: &[ProxyRoute], panel: Option<&PanelRoute>) -> ser
         })
         .collect();
 
-    if let Some(panel) = panel {
+    if let Some(panel) = &sites.panel {
         // Both ports have explicit routes, so automatic HTTPS cannot insert this redirect.
-        routes.push(json!({
-            "match": [{ "host": [panel.domain], "protocol": "http" }],
-            "handle": [strip_identifying_headers(), {
-                "handler": "static_response",
-                "status_code": 308,
-                "headers": { "Location": [format!("https://{}{{http.request.uri}}", panel.domain)] }
-            }],
-            "terminal": true
-        }));
+        routes.push(https_redirect(&panel.domain));
         routes.push(json!({
             "match": [{ "host": [panel.domain] }],
-            "handle": [strip_identifying_headers(), {
-                "handler": "reverse_proxy",
-                "upstreams": [{ "dial": "berth-ui:80" }]
-            }]
+            "handle": [strip_identifying_headers(), panel_ui_proxy()]
         }));
+    }
+    for domain in &sites.status_domains {
+        routes.extend(status_page_routes(domain));
     }
 
     let mut server = json!({
@@ -2480,14 +2522,18 @@ mod release_command_tests {
 #[cfg(test)]
 mod caddy_config_tests {
     use super::*;
+    use crate::protocol::PanelRoute;
 
     #[test]
     fn redirects_plain_http_panel_requests_before_proxying() {
         let config = build_caddy_config(
             &[],
-            Some(&PanelRoute {
-                domain: "panel.example.com".into(),
-            }),
+            &PanelSites {
+                panel: Some(PanelRoute {
+                    domain: "panel.example.com".into(),
+                }),
+                ..PanelSites::default()
+            },
         );
         let routes = config["apps"]["http"]["servers"]["berth"]["routes"]
             .as_array()
@@ -2502,6 +2548,30 @@ mod caddy_config_tests {
         );
         assert_eq!(handler(&config, 1)["handler"], "reverse_proxy");
         assert!(routes[1]["match"][0].get("protocol").is_none());
+    }
+
+    #[test]
+    fn a_status_domain_reaches_the_status_page_and_nothing_else() {
+        let config = build_caddy_config(
+            &[],
+            &PanelSites {
+                status_domains: vec!["status.example.com".into()],
+                ..PanelSites::default()
+            },
+        );
+        let routes = config["apps"]["http"]["servers"]["berth"]["routes"]
+            .as_array()
+            .unwrap();
+        assert_eq!(routes.len(), 4);
+        assert_eq!(routes[1]["match"][0]["path"][0], "/");
+        assert_eq!(routes[1]["handle"][1]["handler"], "rewrite");
+        let allowed = routes[2]["match"][0]["path"].as_array().unwrap();
+        assert!(allowed.iter().any(|path| path == "/api/status-host"));
+        assert!(!allowed
+            .iter()
+            .any(|path| path == "/api/*" || path == "/api/auth/*"));
+        assert_eq!(handler(&config, 3)["status_code"], 404);
+        assert!(routes[3]["match"][0].get("path").is_none());
     }
 
     fn route(domain: &str, path: &str, service: &str) -> ProxyRoute {
@@ -2528,7 +2598,10 @@ mod caddy_config_tests {
         with_secret
             .request_headers
             .insert("X-Origin-Secret".into(), "s3cret".into());
-        let config = build_caddy_config(&[with_secret, route("b.example.com", "/", "svc2")], None);
+        let config = build_caddy_config(
+            &[with_secret, route("b.example.com", "/", "svc2")],
+            &PanelSites::default(),
+        );
         assert_eq!(
             handler(&config, 0)["headers"]["request"]["set"]["X-Origin-Secret"][0],
             "s3cret"
@@ -2538,7 +2611,10 @@ mod caddy_config_tests {
 
     #[test]
     fn strips_headers_that_name_the_infrastructure() {
-        let config = build_caddy_config(&[route("a.example.com", "/", "svc1")], None);
+        let config = build_caddy_config(
+            &[route("a.example.com", "/", "svc1")],
+            &PanelSites::default(),
+        );
         let strip = config["apps"]["http"]["servers"]["berth"]["routes"][0]["handle"][0].clone();
         assert_eq!(strip["handler"], "headers");
         assert_eq!(strip["response"]["deferred"], true);
@@ -2553,7 +2629,10 @@ mod caddy_config_tests {
 
     #[test]
     fn resolves_every_replica_instead_of_one_fixed_address() {
-        let config = build_caddy_config(&[route("a.example.com", "/", "svc1")], None);
+        let config = build_caddy_config(
+            &[route("a.example.com", "/", "svc1")],
+            &PanelSites::default(),
+        );
         let proxy = handler(&config, 0);
         assert_eq!(proxy["dynamic_upstreams"]["source"], "a");
         assert_eq!(proxy["dynamic_upstreams"]["name"], "berth-svc1");
@@ -2563,7 +2642,10 @@ mod caddy_config_tests {
 
     #[test]
     fn retries_instead_of_failing_while_a_container_is_swapped() {
-        let config = build_caddy_config(&[route("a.example.com", "/", "svc1")], None);
+        let config = build_caddy_config(
+            &[route("a.example.com", "/", "svc1")],
+            &PanelSites::default(),
+        );
         let proxy = handler(&config, 0);
         assert_eq!(
             proxy["load_balancing"]["selection_policy"]["policy"],
@@ -2574,7 +2656,10 @@ mod caddy_config_tests {
 
     #[test]
     fn backend_error_responses_never_mark_a_replica_down() {
-        let config = build_caddy_config(&[route("a.example.com", "/", "svc1")], None);
+        let config = build_caddy_config(
+            &[route("a.example.com", "/", "svc1")],
+            &PanelSites::default(),
+        );
         let passive = handler(&config, 0)["health_checks"]["passive"].clone();
         assert_eq!(passive["max_fails"], PROXY_MAX_FAILS);
         assert!(passive.get("unhealthy_status").is_none());
@@ -2582,7 +2667,10 @@ mod caddy_config_tests {
 
     #[test]
     fn bounds_how_long_a_stuck_backend_can_hold_a_request() {
-        let config = build_caddy_config(&[route("a.example.com", "/", "svc1")], None);
+        let config = build_caddy_config(
+            &[route("a.example.com", "/", "svc1")],
+            &PanelSites::default(),
+        );
         let transport = handler(&config, 0)["transport"].clone();
         assert_eq!(transport["dial_timeout"], PROXY_DIAL_TIMEOUT);
         assert_eq!(
@@ -2598,13 +2686,16 @@ mod caddy_config_tests {
         };
         let mut a = route("a.example.com", "/", "svc1");
         a.tls = false;
-        let config = build_caddy_config(&[a], None);
+        let config = build_caddy_config(&[a], &PanelSites::default());
         std::fs::write(path, serde_json::to_string_pretty(&config).unwrap()).unwrap();
     }
 
     #[test]
     fn access_logs_never_record_who_visited_or_what_they_asked_for() {
-        let config = build_caddy_config(&[route("a.example.com", "/", "svc1")], None);
+        let config = build_caddy_config(
+            &[route("a.example.com", "/", "svc1")],
+            &PanelSites::default(),
+        );
         let fields = &config["logging"]["logs"]["access"]["encoder"]["fields"];
         for key in [
             "request>remote_ip",
@@ -2632,7 +2723,7 @@ mod caddy_config_tests {
                 route("a.example.com", "/", "web"),
                 route("a.example.com", "/api", "api"),
             ],
-            None,
+            &PanelSites::default(),
         );
         assert_eq!(
             handler(&config, 0)["dynamic_upstreams"]["name"],

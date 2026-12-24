@@ -34,8 +34,14 @@ export class PanelHttpService {
     if (typeof edgePeer === 'string'
       && (await this.edge.addresses()).includes(ClientIpUtil.normalize(edgePeer))
       && headers['x-berth-forwarded-proto'] === 'https'
-      && headers['x-berth-forwarded-host'] === organization.panelDomain) return;
+      && await this.servedHere(organization, headers['x-berth-forwarded-host'])) return;
     throw new ForbiddenException('Panel requires HTTPS');
+  }
+
+  /** The panel's own domain, or a status page's: the edge limits what the latter can reach. */
+  private async servedHere(organization: { id: string; panelDomain: string | null }, host: string | string[] | undefined): Promise<boolean> {
+    if (typeof host !== 'string' || !host) return false;
+    return host === organization.panelDomain || this.repository.isStatusDomain(organization.id, host);
   }
 
   /** A nonce-bound proof lets the TLS check identify this panel without sending credentials. */

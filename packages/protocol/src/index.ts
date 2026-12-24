@@ -167,6 +167,8 @@ export type PanelToAgent =
       services: ServiceSpec[];
       proxies: ProxyRoute[];
       panel?: PanelRoute;
+      /** Domains that serve only a public status page. */
+      statusDomains?: string[];
       forceServiceIds?: string[];
       correlationId?: string;
     }

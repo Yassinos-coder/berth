@@ -502,6 +502,8 @@ model Service {
   metricSamples      MetricSample[]
   edgeSamples        EdgeSample[]
 
+  uptimeDays ServiceUptimeDay[]
+
   @@index([orgId])
   @@index([serverId])
   @@index([registryCredentialId])
@@ -542,34 +544,82 @@ model MetricSample {
 }
 
 model StatusPage {
-  id          String   @id @default(cuid())
-  orgId       String
-  slug        String   @unique
-  title       String
-  description String   @default("")
-  serviceIds  String[] @default([])
-  published   Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           String   @id @default(cuid())
+  orgId        String
+  slug         String   @unique
+  title        String
+  description  String   @default("")
+  serviceIds   String[] @default([])
+  /// Public names keyed by service id; a service without one shows its own name.
+  serviceNames Json     @default("{}")
+  domain       String?  @unique
+  published    Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  org       Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
   incidents StatusIncident[]
 
   @@index([orgId])
 }
 
-model StatusIncident {
-  id         String   @id @default(cuid())
-  statusPageId String
-  title      String
-  message    String
-  resolved   Boolean  @default(false)
-  createdAt  DateTime @default(now())
-  resolvedAt DateTime?
+enum IncidentStatus {
+  investigating
+  identified
+  monitoring
+  resolved
+}
 
-  statusPage StatusPage @relation(fields: [statusPageId], references: [id], onDelete: Cascade)
+enum IncidentImpact {
+  minor
+  major
+  critical
+  maintenance
+}
+
+model StatusIncident {
+  id           String         @id @default(cuid())
+  orgId        String
+  statusPageId String
+  title        String
+  status       IncidentStatus @default(investigating)
+  impact       IncidentImpact @default(minor)
+  serviceIds   String[]       @default([])
+  resolved     Boolean        @default(false)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @default(now()) @updatedAt
+  resolvedAt   DateTime?
+
+  statusPage StatusPage             @relation(fields: [statusPageId], references: [id], onDelete: Cascade)
+  updates    StatusIncidentUpdate[]
 
   @@index([statusPageId, createdAt])
+  @@index([orgId, createdAt])
+}
+
+model StatusIncidentUpdate {
+  id         String         @id @default(cuid())
+  incidentId String
+  status     IncidentStatus
+  message    String
+  createdAt  DateTime       @default(now())
+
+  incident StatusIncident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId, createdAt])
+}
+
+/// One row per service per UTC day, counted a minute at a time, kept 90 days.
+model ServiceUptimeDay {
+  serviceId   String
+  day         DateTime @db.Date
+  upMinutes   Int      @default(0)
+  downMinutes Int      @default(0)
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([serviceId, day])
+  @@index([day])
 }
 
 model AuditEvent {

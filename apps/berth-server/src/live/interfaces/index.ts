@@ -23,6 +23,8 @@ export type LiveEntity =
   | 'team'
   | 'config'
   | 'advisor'
+  | 'statusPages'
+  | 'incidents'
   | 'usage';
 
 export type LiveServerMessage =

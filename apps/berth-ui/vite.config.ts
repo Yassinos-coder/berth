@@ -13,6 +13,15 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    rolldownOptions: {
+      // status.html is the whole of what a custom status domain serves: no router, no sign-in.
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        status: path.resolve(__dirname, 'status.html'),
+      },
+    },
+  },
   server: {
     port: 3000,
     proxy: {

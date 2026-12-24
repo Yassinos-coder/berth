@@ -24,6 +24,7 @@ const SettingsPage = lazy(() => import('@/pages/SettingsPage').then((m) => ({ de
 const AdvisorPage = lazy(() => import('@/pages/AdvisorPage').then((m) => ({ default: m.AdvisorPage })));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const PublicStatusPage = lazy(() => import('@/pages/PublicStatusPage').then((m) => ({ default: m.PublicStatusPage })));
+const IncidentsPage = lazy(() => import('@/pages/IncidentsPage').then((m) => ({ default: m.IncidentsPage })));
 const ConnectPage = lazy(() => import('@/pages/ConnectPage').then((m) => ({ default: m.ConnectPage })));
 const OAuthAuthorizePage = lazy(() => import('@/pages/OAuthAuthorizePage').then((m) => ({ default: m.OAuthAuthorizePage })));
 const SsoStartPage = lazy(() => import('@/pages/SsoStartPage').then((m) => ({ default: m.SsoStartPage })));
@@ -75,6 +76,7 @@ export function App() {
           <Route path="servers/:id" element={<ServerDetailPage />} />
           <Route path="proxy-hosts" element={<ProxyHostsPage />} />
           <Route path="deployments" element={<DeploymentsPage />} />
+          <Route path="incidents" element={<IncidentsPage />} />
           <Route path="templates" element={<TemplatesPage />} />
           <Route path="advisor" element={<AdvisorPage />} />
           <Route path="team" element={<TeamPage />} />

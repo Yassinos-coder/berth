@@ -9,6 +9,7 @@ describe('panel HTTP access', () => {
   const organization = { id: 'org', panelDomain: 'panel.example.com', panelHttpEnabled: true };
   const repository = {
     get: vi.fn(async () => ({ ...organization })),
+    isStatusDomain: vi.fn(async (_orgId: string, domain: string) => domain === 'status.example.com'),
     getLocal: vi.fn(async () => ({ ...organization })),
     update: vi.fn(async (_id: string, enabled: boolean) => ({ ...organization, panelHttpEnabled: enabled })),
   };
@@ -41,6 +42,12 @@ describe('panel HTTP access', () => {
     const headers = { 'x-berth-ui-peer': '172.18.0.3', 'x-berth-forwarded-proto': 'https', 'x-berth-forwarded-host': organization.panelDomain };
     await expect(service.authorize('::ffff:172.18.0.2', headers)).resolves.toBeUndefined();
     await expect(service.authorize('172.18.0.2', { ...headers, 'x-berth-forwarded-host': 'other.example.com' })).rejects.toThrow('Panel requires HTTPS');
+  });
+  it('lets a status page domain through the trusted edge while HTTP is off', async () => {
+    organization.panelHttpEnabled = false;
+    const headers = { 'x-berth-ui-peer': '172.18.0.3', 'x-berth-forwarded-proto': 'https', 'x-berth-forwarded-host': 'status.example.com' };
+
+    await expect(service.authorize('172.18.0.2', headers)).resolves.toBeUndefined();
   });
   it('fails closed when settings cannot be read', async () => {
     repository.getLocal.mockRejectedValueOnce(new Error('database offline'));

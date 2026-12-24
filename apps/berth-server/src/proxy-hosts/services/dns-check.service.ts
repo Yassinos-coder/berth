@@ -21,7 +21,12 @@ export class DnsCheckService {
     });
     if (!service) throw new NotFoundException('Service not found');
 
-    return DnsCheckUtil.evaluate(name, await this.resolve(name), service.server.ip);
+    return this.checkAddress(name, service.server.ip);
+  }
+
+  /** `domain` must already be a validated hostname. */
+  async checkAddress(domain: string, expectedIp?: string | null): Promise<DnsCheckDto> {
+    return DnsCheckUtil.evaluate(domain, await this.resolve(domain), expectedIp);
   }
 
   private async resolve(domain: string): Promise<string[]> {

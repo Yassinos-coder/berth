@@ -55,4 +55,19 @@ export class ReconcileRepository {
     const domain = server?.org.panelDomain?.trim();
     return domain ? { domain } : undefined;
   }
+
+  /** Custom status page domains, answered by the proxy on the panel's own server. */
+  async statusDomainsForServer(serverId: string): Promise<string[]> {
+    const server = await this.prisma.server.findFirst({
+      where: { id: serverId, isLocal: true },
+      select: { orgId: true },
+    });
+    if (!server) return [];
+    const pages = await this.prisma.statusPage.findMany({
+      where: { orgId: server.orgId, published: true, domain: { not: null } },
+      select: { domain: true },
+      orderBy: { domain: 'asc' },
+    });
+    return pages.flatMap((page) => page.domain ?? []);
+  }
 }

@@ -33,7 +33,10 @@ function build(options: { existing?: unknown; target?: unknown; updateError?: un
         })),
   };
   const registry = { reconcileServer: vi.fn().mockResolvedValue(undefined) };
-  const prisma = { organization: { findFirst: vi.fn().mockResolvedValue(null) } };
+  const prisma = {
+    organization: { findFirst: vi.fn().mockResolvedValue(null) },
+    statusPage: { findFirst: vi.fn().mockResolvedValue(null) },
+  };
   const service = new ProxyHostsService(repository as never, registry as never, prisma as never);
   return { service, repository, registry, prisma };
 }

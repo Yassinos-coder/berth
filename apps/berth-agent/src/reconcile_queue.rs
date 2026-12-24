@@ -9,7 +9,7 @@ use tokio::sync::{mpsc, Mutex};
 use crate::docker::{redact_credentials, DockerReconciler};
 use crate::lanes::Lanes;
 use crate::protocol::{
-    AgentToPanel, FailedApply, PanelRoute, ProxyRoute, ServiceSpec, ServiceState,
+    AgentToPanel, FailedApply, PanelSites, ProxyRoute, ServiceSpec, ServiceState,
 };
 
 enum Job {
@@ -60,7 +60,7 @@ impl ReconcileQueue {
         &self,
         services: Vec<ServiceSpec>,
         proxies: Vec<ProxyRoute>,
-        panel: Option<PanelRoute>,
+        sites: PanelSites,
         force_service_ids: Vec<String>,
     ) {
         let desired: HashSet<String> = services.iter().map(|spec| spec.id.clone()).collect();
@@ -69,7 +69,7 @@ impl ReconcileQueue {
             host.services = services.clone();
             let prepared = self
                 .reconciler
-                .prepare_host(&proxies, panel.as_ref(), &self.lanes.busy_keys())
+                .prepare_host(&proxies, &sites, &self.lanes.busy_keys())
                 .await;
             if let Err(error) = self.reconciler.ensure_sftpgo(&services).await {
                 eprintln!("[berth-agent] sftpgo reconcile failed: {error}");

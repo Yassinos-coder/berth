@@ -10,5 +10,6 @@ import { ConfigAsCodeModule } from '../config-as-code/config-as-code.module';
   imports: [AgentGatewayModule, ConfigAsCodeModule],
   controllers: [ProxyHostsController],
   providers: [ProxyHostsService, DnsCheckService, ProxyHostRepository],
+  exports: [DnsCheckService],
 })
 export class ProxyHostsModule {}

@@ -56,10 +56,11 @@ export class AgentRegistry {
       this.logger.debug(`server ${serverId} offline — desired state deferred`);
       return;
     }
-    const [services, proxies, panel] = await Promise.all([
+    const [services, proxies, panel, statusDomains] = await Promise.all([
       this.planner.desiredForServer(serverId, this.protocols.get(serverId) ?? PROTOCOL_VERSION),
       this.planner.proxyRoutesForServer(serverId),
       this.planner.panelRouteForServer(serverId),
+      this.planner.statusDomainsForServer(serverId),
     ]);
     const correlationId = RequestContext.requestId();
     this.logger.log(
@@ -70,6 +71,7 @@ export class AgentRegistry {
       services,
       proxies,
       panel,
+      statusDomains,
       forceServiceIds,
       correlationId,
     });

@@ -47,7 +47,11 @@ export class ConfigStackRepository {
   }
 
   async isPanelDomain(domain: string): Promise<boolean> {
-    return (await this.prisma.organization.count({ where: { panelDomain: domain } })) > 0;
+    const [panels, statusPages] = await Promise.all([
+      this.prisma.organization.count({ where: { panelDomain: domain } }),
+      this.prisma.statusPage.count({ where: { domain } }),
+    ]);
+    return panels + statusPages > 0;
   }
 
   /** Domain+path pairs already routed to a different service. */

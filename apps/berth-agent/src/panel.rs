@@ -16,7 +16,7 @@ use crate::docker::{AgentResult, DockerReconciler};
 use crate::enroll;
 use crate::exec::ExecManager;
 use crate::host::collect_server_specs;
-use crate::protocol::{AgentToPanel, PanelToAgent};
+use crate::protocol::{AgentToPanel, PanelSites, PanelToAgent};
 use crate::reconcile_queue::ReconcileQueue;
 use crate::telemetry::Telemetry;
 use crate::tls;
@@ -206,6 +206,7 @@ async fn handle_message(
             services,
             proxies,
             panel,
+            status_domains,
             force_service_ids,
             correlation_id,
         } => {
@@ -218,7 +219,15 @@ async fn handle_message(
                     .unwrap_or_default()
             );
             queue
-                .submit(services, proxies, panel, force_service_ids)
+                .submit(
+                    services,
+                    proxies,
+                    PanelSites {
+                        panel,
+                        status_domains,
+                    },
+                    force_service_ids,
+                )
                 .await;
         }
         PanelToAgent::RemoveService { service_id } => queue.remove(&service_id),

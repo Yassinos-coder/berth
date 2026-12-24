@@ -11,7 +11,9 @@ export type LiveEntity =
   | 'team'
   | 'config'
   | 'advisor'
-  | 'usage';
+  | 'usage'
+  | 'statusPages'
+  | 'incidents';
 
 export type LiveMessage =
   | { type: 'changed'; entities: LiveEntity[] }

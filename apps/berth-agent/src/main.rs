@@ -24,7 +24,7 @@ mod volumes;
 use config::AgentConfig;
 use docker::{AgentResult, DockerReconciler};
 use host::collect_server_specs;
-use protocol::{AgentToPanel, PanelToAgent, ProxyRoute, ServiceSpec};
+use protocol::{AgentToPanel, PanelSites, PanelToAgent, ProxyRoute, ServiceSpec};
 use reconcile_queue::ReconcileQueue;
 
 #[tokio::main]
@@ -46,7 +46,9 @@ async fn main() -> AgentResult<()> {
             let (desired, proxies) = load_desired_state(path).await?;
             let (events_tx, mut events) = tokio::sync::mpsc::unbounded_channel();
             let queue = ReconcileQueue::new(DockerReconciler::new(config.docker_bin), events_tx);
-            queue.submit(desired, proxies, None, Vec::new()).await;
+            queue
+                .submit(desired, proxies, PanelSites::default(), Vec::new())
+                .await;
             queue.idle().await;
 
             while let Ok(event) = events.try_recv() {

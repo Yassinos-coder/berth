@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.32.0] - 2026-12-24
+
+### Added
+- Incidents page in the sidebar: report an incident, post updates and resolve it; it shows on your status page.
+- Status pages can have their own domain (for example `status.example.com`) with automatic HTTPS. That domain serves only the status page.
+- Status pages: choose which services appear, give them public names, edit, take offline or delete the page.
+- 90 days of uptime history per service.
+
+### Changed
+- The public status page is redesigned, and follows the visitor's light or dark setting on a custom domain.
+- Agent 0.22.0.
+
+### Fixed
+- The status page address now follows the title as you type, and errors are shown when saving fails.
+- The public status page no longer reveals each service's last deployment time.
+
 ## [0.31.0] - 2026-12-24
 
 ### Added

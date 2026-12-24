@@ -18,6 +18,7 @@ import {
   Bell,
   DatabaseBackup,
   ScrollText,
+  Siren,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -65,6 +66,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: 'Servers', to: '/servers', icon: Server },
       { label: 'Proxy Hosts', to: '/proxy-hosts', icon: Globe },
       { label: 'Deployments', to: '/deployments', icon: Rocket },
+      { label: 'Incidents', to: '/incidents', icon: Siren },
     ],
   },
   {

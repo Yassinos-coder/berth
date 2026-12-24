@@ -47,6 +47,10 @@ export class ReconcilePlanner {
     return this.repository.panelRouteForServer(serverId);
   }
 
+  statusDomainsForServer(serverId: string): Promise<string[]> {
+    return this.repository.statusDomainsForServer(serverId);
+  }
+
   private toReferenceTarget(service: ServiceWithEnv): ReferenceTarget {
     return {
       name: service.name,
