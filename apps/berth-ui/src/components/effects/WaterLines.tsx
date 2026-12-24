@@ -3,7 +3,7 @@ import { WaterRenderer } from '@/components/effects/waterRenderer';
 import { useThemeStore } from '@/store/themeStore';
 import { cn } from '@/lib/utils';
 
-/** Slow water lines behind a header or a sign-in screen. Purely decorative. */
+/** Slow water lines behind the sign-in screens. Purely decorative. */
 export function WaterLines({ className }: { className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const theme = useThemeStore((state) => state.theme);

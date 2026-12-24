@@ -1,4 +1,3 @@
-import { WaterLines } from '@/components/effects/WaterLines';
 import { cn } from '@/lib/utils';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
@@ -12,9 +11,8 @@ export function PublicStatusPage() {
 
   return (
     <div className="bg-background min-h-screen">
-      <header className="relative border-b">
-        <WaterLines className="[mask-image:linear-gradient(90deg,transparent_30%,#000_75%)]" />
-        <div className="relative mx-auto max-w-3xl px-6 pt-16 pb-8">
+      <header className="border-b">
+        <div className="mx-auto max-w-3xl px-6 pt-10 pb-8">
           <h1 className="text-4xl font-bold">{page.title}</h1>
           <p className="text-muted-foreground mt-2">{page.description}</p>
         </div>
