@@ -35,3 +35,20 @@ describe('JwtAuthGuard with API tokens', () => {
     await expect(guard.canActivate(context)).rejects.toThrow(ForbiddenException);
   });
 });
+
+describe('mandatory MFA', () => {
+  it.each([false, true])('checks the signed session proof (verified=%s)', async (mfaVerified) => {
+    const { context, request } = build(false);
+    request.headers = { authorization: 'Bearer session' };
+    const guard = new JwtAuthGuard(
+      { getAllAndOverride: () => false } as never,
+      { verifyAsync: async () => ({ sid: 's', sub: 'u', mfaVerified }) } as never,
+      { get: (key: string) => key === 'requireMfa' } as never,
+      {} as never,
+      { findById: async () => ({ id: 's', lastSeenAt: new Date() }) } as never,
+    );
+    const check = guard.canActivate(context);
+    if (mfaVerified) await expect(check).resolves.toBe(true);
+    else await expect(check).rejects.toThrow(/MFA/);
+  });
+});
