@@ -27,6 +27,7 @@ const CADDY_CONFIG_DIR: &str = "/var/lib/berth/caddy";
 const SFTPGO_CONTAINER: &str = "berth-sftpgo";
 const SFTPGO_MINIO_PORT: u16 = 9000;
 const SFTPGO_BUCKET_NAME: &str = "bucket";
+const DEFAULT_PARALLEL_BUILDS: usize = 2;
 
 pub type BuildLogSink = mpsc::UnboundedSender<(String, String)>;
 
@@ -1692,14 +1693,16 @@ fn unix_seconds() -> u64 {
         .unwrap_or_default()
 }
 
-/// Services build side by side, one per CPU core unless
-/// `BERTH_MAX_PARALLEL_BUILDS` says otherwise.
+/// Services build side by side, two at a time unless
+/// `BERTH_MAX_PARALLEL_BUILDS` says otherwise. A build takes gigabytes of
+/// memory and runs next to live services, so the core count is no guide: one
+/// per core ran a 12 GB server out of memory.
 fn max_parallel_builds() -> usize {
     std::env::var("BERTH_MAX_PARALLEL_BUILDS")
         .ok()
         .and_then(|value| value.trim().parse::<usize>().ok())
         .filter(|limit| *limit > 0)
-        .unwrap_or_else(|| std::thread::available_parallelism().map_or(2, |cores| cores.get()))
+        .unwrap_or(DEFAULT_PARALLEL_BUILDS)
 }
 
 fn container_name(service_id: &str) -> String {

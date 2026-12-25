@@ -51,11 +51,11 @@ pub fn ensure(docker: &Docker, job: &Job, service_dir: &Path) -> AgentResult<()>
         .run(&[
             "inspect",
             "-f",
-            "{{index .Config.Labels \"berth.wal.target\"}} {{.State.Running}}",
+            "{{index .Config.Labels \"berth.wal.target\"}} {{.State.Running}} {{if .Config.Healthcheck}}{{index .Config.Healthcheck.Test 0}}{{end}}",
             &name,
         ])
         .unwrap_or_default();
-    if state.trim() == format!("{} true", source.id) {
+    if state.trim() == format!("{} true NONE", source.id) {
         return Ok(());
     }
     docker.remove(&name);
@@ -82,6 +82,8 @@ pub fn ensure(docker: &Docker, job: &Job, service_dir: &Path) -> AgentResult<()>
         "-d",
         "--name",
         &name,
+        // The database image's health check looks for a server this container does not run.
+        "--no-healthcheck",
         "--restart",
         "unless-stopped",
         "--label",
