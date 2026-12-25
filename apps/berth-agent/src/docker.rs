@@ -2819,6 +2819,96 @@ mod spec_hash_tests {
         serde_json::from_value(base).expect("valid spec")
     }
 
+    fn deployment(replicas: u32) -> ServiceSpec {
+        let id = format!("proof{}", rand::random::<u32>());
+        spec(
+            json!({"id":id,"name":id,"source":{"kind":"image","image":"alpine","tag":"3"},
+            "command":["sleep","300"],"replicas":replicas,"releaseCommand":"echo released"}),
+        )
+    }
+
+    #[tokio::test]
+    #[ignore = "requires Docker and alpine:3"]
+    async fn readiness_release_once_and_raise_memory() {
+        let docker = DockerReconciler::new("docker");
+        let mut service = deployment(3);
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let result = docker.apply_service(&service, false, Some(&tx)).await;
+        let mut hooks = 0;
+        while let Ok((_, line)) = rx.try_recv() {
+            if line == "==> Running release command" {
+                hooks += 1;
+            }
+        }
+        service.resources.memory_mb = 1280;
+        let update = docker.apply_service(&service, false, None).await;
+        docker.remove_service(&service.id).await.unwrap();
+        assert!(result.failed.is_empty(), "{result:?}");
+        assert_eq!((hooks, update.failed.len()), (1, 0), "{update:?}");
+    }
+
+    #[tokio::test]
+    #[ignore = "requires Docker and alpine:3"]
+    async fn readiness_first_deploy_rejects_crash_and_bad_http() {
+        let docker = DockerReconciler::new("docker");
+        for http in [false, true] {
+            let mut service = deployment(1);
+            if http {
+                service.health_check = Some(serde_json::from_value(json!({"path":"/ready","port":9999,"intervalSeconds":1,"timeoutSeconds":1,"retries":1})).unwrap());
+            } else {
+                service.command = vec!["sleep".into(), "2".into()];
+            }
+            let result = docker.apply_service(&service, false, None).await;
+            let left = docker.remove_service(&service.id).await.unwrap();
+            assert!(
+                !left && result.applied.is_empty() && result.failed.len() == 1,
+                "{result:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "requires Docker and alpine:3"]
+    async fn readiness_last_replica_failure_keeps_original_primary() {
+        let docker = DockerReconciler::new("docker");
+        let mut service = deployment(1);
+        let first = docker.apply_service(&service, false, None).await;
+        assert!(first.failed.is_empty(), "{first:?}");
+        let blocked = replica_container_name(&service.id, 2);
+        let blocker = docker
+            .docker(&["run", "-d", "--name", &blocked, "alpine:3", "sleep", "300"])
+            .await
+            .unwrap();
+        service.replicas = 3;
+        service.command[1] = "301".into();
+        let result = docker.apply_service(&service, false, None).await;
+        let live = docker
+            .list_managed_containers()
+            .await
+            .unwrap()
+            .into_iter()
+            .filter(|c| c.service_id == service.id)
+            .collect::<Vec<_>>();
+        docker.remove_service(&service.id).await.unwrap();
+        docker.remove_container(&blocker).await.unwrap();
+        assert_eq!(result.failed.len(), 1, "{result:?}");
+        assert_eq!(live.len(), 1);
+        assert!(first.statuses[0]
+            .container_id
+            .as_ref()
+            .unwrap()
+            .starts_with(&live[0].id));
+    }
+
+    #[test]
+    fn readiness_panel_isolated_and_password_required() {
+        let compose = include_str!("../../../docker-compose.prod.yml");
+        assert!(!compose.contains("POSTGRES_PASSWORD:-berth"));
+        assert!(compose.contains("networks: [panel, data]"));
+        assert!(!include_str!("../../../install.sh")
+            .contains("releases/latest/download/docker-compose"));
+    }
+
     // The panel's own Postgres answers to `postgres` on the shared network. A user service named
     // "Postgres" must not claim that alias, or Docker DNS splits the panel's connections between both.
     #[test]
