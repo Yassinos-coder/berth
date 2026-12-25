@@ -36,6 +36,8 @@ pub type AgentResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 #[derive(Clone, Debug)]
 pub struct DockerReconciler {
     docker_bin: String,
+    edge: Arc<Mutex<Edge>>,
+    watched: Arc<Mutex<HashSet<String>>>,
     /// Limits how many images are built at once.
     builds: Arc<Semaphore>,
     /// Guards host-wide Docker setup that parallel deploys would race on: the
@@ -76,6 +78,8 @@ impl DockerReconciler {
     pub fn new(docker_bin: impl Into<String>) -> Self {
         Self {
             docker_bin: docker_bin.into(),
+            edge: Default::default(),
+            watched: Default::default(),
             builds: Arc::new(Semaphore::new(max_parallel_builds())),
             setup: Arc::new(Mutex::new(())),
         }
@@ -133,19 +137,6 @@ impl DockerReconciler {
                 None,
             );
         }
-        if !outcome.applied.iter().any(|id| id == &spec.id) {
-            return outcome;
-        }
-        if let Err(error) = self.sync_replica_count(spec, build_log).await {
-            outcome.applied.clear();
-            outcome.failed.push(FailedApply {
-                service_id: spec.id.clone(),
-                reason: redact_credentials(&error.to_string()),
-            });
-            if let Some(status) = outcome.statuses.last_mut() {
-                status.deployed = false;
-            }
-        }
         outcome
     }
 
@@ -153,253 +144,297 @@ impl DockerReconciler {
         &self,
         spec: &ServiceSpec,
         force: bool,
-        build_log: Option<&BuildLogSink>,
+        log: Option<&BuildLogSink>,
         outcome: &mut ReconcileOutcome,
     ) -> AgentResult<()> {
-        let ReconcileOutcome {
-            applied,
-            failed,
-            statuses,
-        } = outcome;
+        crate::validators::validate_spec(spec)?;
+        let mut desired = spec.clone();
+        desired.health_check = health_policy(spec)?;
+        let spec = &desired;
+        let current = self
+            .list_managed_containers()
+            .await?
+            .into_iter()
+            .filter(|c| c.service_id == spec.id)
+            .map(|c| (c.name.clone(), c))
+            .collect::<HashMap<_, _>>();
+        let hash = spec_hash(spec)?;
+        let primary = current.get(&container_name(&spec.id));
+        let deploy = force || !up_to_date(primary, &hash);
+        let result = self
+            .rollout(spec, &current, &hash, deploy, force, log)
+            .await;
+        match result {
+            Ok(id) => {
+                outcome.applied.push(spec.id.clone());
+                outcome.statuses.push(ServiceStatusEvent {
+                    service_id: spec.id.clone(),
+                    state: ServiceState::Running,
+                    container_id: Some(id),
+                    deployed: deploy,
+                });
+                if deploy && matches!(spec.source, ServiceSource::Git { .. }) {
+                    self.prune_build_artifacts(&spec.id).await;
+                }
+            }
+            Err(error) => record_failure(
+                &mut outcome.failed,
+                &mut outcome.statuses,
+                log,
+                &spec.id,
+                &error.to_string(),
+                primary,
+            ),
+        }
+        Ok(())
+    }
 
-        if let Err(reason) = crate::validators::validate_spec(spec) {
-            failed.push(FailedApply {
-                service_id: spec.id.clone(),
-                reason,
+    async fn rollout(
+        &self,
+        spec: &ServiceSpec,
+        current: &HashMap<String, ManagedContainer>,
+        hash: &str,
+        deploy: bool,
+        force: bool,
+        log: Option<&BuildLogSink>,
+    ) -> AgentResult<String> {
+        let primary = container_name(&spec.id);
+        let image = if deploy {
+            emit_build_line(log, &spec.id, "==> Deploy started");
+            if let Some(auth) = &spec.registry_auth {
+                self.docker_login(auth).await?;
+            }
+            let image = match &spec.source {
+                ServiceSource::Image { image, tag } => {
+                    emit_build_line(log, &spec.id, &format!("==> Pulling image {image}:{tag}"));
+                    self.pull_image(image, tag).await?;
+                    format!("{image}:{tag}")
+                }
+                ServiceSource::Git { .. } => self.build_git_source(spec, hash, force, log).await?,
+            };
+            // Resolve mutable tags once, including for the release command.
+            let id = self
+                .docker(&["image", "inspect", "-f", "{{.Id}}", &image])
+                .await?;
+            self.run_release_command(spec, &id, log).await?;
+            id
+        } else {
+            self.docker(&["inspect", "-f", "{{.Image}}", &primary])
+                .await?
+        };
+        let exclusive = stops_old_before_start(spec)
+            || spec.ports.iter().any(|p| p.public && p.domain.is_none());
+        let mut staged = Vec::new();
+        let mut stopped = false;
+        let mut renamed = Vec::new();
+        let mut primary_id = current
+            .get(&primary)
+            .map(|c| c.id.clone())
+            .unwrap_or_default();
+        let change: AgentResult<()> = async {
+            for index in 0..spec.replicas {
+                let target = if index == 0 {
+                    primary.clone()
+                } else {
+                    replica_container_name(&spec.id, index)
+                };
+                let old = current.get(&target);
+                if !deploy && up_to_date(old, hash) {
+                    self.update_resources(&target, spec).await?;
+                    continue;
+                }
+                if exclusive && old.is_some() {
+                    self.docker(&[
+                        "stop",
+                        "-t",
+                        &stop_timeout_seconds(spec).to_string(),
+                        &target,
+                    ])
+                    .await?;
+                    stopped = true;
+                }
+                emit_build_line(log, &spec.id, "==> Starting container");
+                let next = format!("{target}-next");
+                let id = self.run_service(spec, hash, &image, &next).await?;
+                if index == 0 {
+                    primary_id = id.clone();
+                }
+                staged.push((target, id));
+            }
+            if !staged.is_empty() {
+                emit_build_line(log, &spec.id, "==> Waiting for health check");
+                let mut checks = tokio::task::JoinSet::new();
+                for (_, id) in &staged {
+                    let (docker, id, spec) = (self.clone(), id.clone(), spec.clone());
+                    checks.spawn(async move { docker.wait_until_healthy(&id, &spec).await });
+                }
+                while let Some(check) = checks.join_next().await {
+                    check??;
+                }
+                emit_build_line(log, &spec.id, "==> Container healthy");
+            }
+            // Retain every predecessor until the last rename and alias swap succeeds.
+            for (target, id) in &staged {
+                if let Some(old) = current.get(target) {
+                    let backup = format!("{target}-previous-{}", old.id);
+                    self.docker(&["rename", &old.id, &backup]).await?;
+                    renamed.push((target.clone(), backup));
+                }
+                self.connect_service_aliases(id, spec, target).await?;
+                self.docker(&["rename", id, target]).await?;
+            }
+            Ok(())
+        }
+        .await;
+        if let Err(error) = change {
+            let mut problems = Vec::new();
+            for (_, id) in staged {
+                if let Err(e) = self.remove_container(&id).await {
+                    problems.push(e.to_string());
+                }
+            }
+            for (target, backup) in renamed {
+                if let Err(e) = self.docker(&["rename", &backup, &target]).await {
+                    problems.push(e.to_string());
+                }
+            }
+            if stopped {
+                if let Err(e) = self.docker(&["start", &current[&primary].id]).await {
+                    problems.push(e.to_string());
+                }
+            }
+            if !problems.is_empty() {
+                return Err(format!("{error}; rollback errors: {}", problems.join(", ")).into());
+            }
+            return Err(error);
+        }
+        for (_, backup) in renamed {
+            self.retire_old_container(&backup, spec, log).await?;
+        }
+        for old in current.values() {
+            if replica_index(&spec.id, &old.name).is_some_and(|i| i >= spec.replicas) {
+                self.remove_container(&old.id).await?;
+            }
+        }
+        if let Err(e) = self.watch_health(spec).await {
+            eprintln!("[berth-agent] health monitoring failed: {e}");
+        }
+        Ok(primary_id)
+    }
+
+    async fn watch_health(&self, spec: &ServiceSpec) -> AgentResult<()> {
+        let policy = Probe::from_spec(spec)?;
+        let mut edge = self.edge.lock().await;
+        if edge.probes.get(&spec.id) != policy.as_ref() {
+            edge.probes.remove(&spec.id);
+            if let Some(p) = &policy {
+                edge.probes.insert(spec.id.clone(), p.clone());
+            }
+            if edge.routes.iter().any(|r| r.service_id == spec.id) {
+                if let Err(error) = self.reload_proxy(&edge).await {
+                    eprintln!("[berth-agent] active proxy health configuration failed: {error}");
+                }
+            }
+        }
+        drop(edge);
+        let Some(policy) = policy else { return Ok(()) };
+        for c in self.list_managed_containers().await? {
+            if c.service_id != spec.id
+                || replica_index(&spec.id, &c.name).is_none()
+                || !self.watched.lock().await.insert(c.id.clone())
+            {
+                continue;
+            }
+            let (docker, probe) = (self.clone(), policy.clone());
+            tokio::spawn(async move {
+                docker.monitor(&c, &probe).await;
+                docker.watched.lock().await.remove(&c.id);
             });
-            statuses.push(ServiceStatusEvent {
-                service_id: spec.id.clone(),
-                state: ServiceState::Crashed,
-                container_id: None,
-                deployed: false,
-            });
+        }
+        Ok(())
+    }
+
+    // Follow the immutable ID so a stale probe can never restart a replacement.
+    async fn monitor(&self, c: &ManagedContainer, probe: &Probe) {
+        let mut failures = 0;
+        loop {
+            tokio::time::sleep(Duration::from_secs(probe.interval)).await;
+            let Ok(ip) = self.container_ip(&c.id).await else {
+                if self
+                    .docker(&["inspect", "-f", "{{.Name}}", &c.id])
+                    .await
+                    .is_err()
+                {
+                    return;
+                }
+                continue;
+            };
+            if ip.is_empty() {
+                continue;
+            }
+            if probe.healthy(&ip).await {
+                failures = 0;
+                continue;
+            }
+            failures += 1;
+            if failures < probe.retries {
+                continue;
+            }
+            let Ok(state) = self
+                .docker(&["inspect", "-f", "{{.Name}} {{.State.Status}}", &c.id])
+                .await
+            else {
+                return;
+            };
+            if state != format!("/{} running", c.name) {
+                return;
+            }
+            if let Err(e) = self.docker(&["restart", &c.id]).await {
+                eprintln!("[berth-agent] restart failed: {e}");
+            }
+            failures = 0;
+        }
+    }
+
+    async fn join_panel_network(&self) -> AgentResult<()> {
+        if self
+            .docker(&["network", "inspect", "-f", "{{.Id}}", "berth-panel"])
+            .await
+            .is_err()
+        {
             return Ok(());
         }
-
-        let mut current_by_service: HashMap<String, Vec<ManagedContainer>> = HashMap::new();
-        for container in self.list_managed_containers().await? {
-            current_by_service
-                .entry(container.service_id.clone())
-                .or_default()
-                .push(container);
+        let joined = self
+            .docker(&[
+                "inspect",
+                "-f",
+                r#"{{if index .NetworkSettings.Networks "berth-panel"}}yes{{end}}"#,
+                CADDY_CONTAINER,
+            ])
+            .await?;
+        if joined != "yes" {
+            self.docker(&["network", "connect", "berth-panel", CADDY_CONTAINER])
+                .await?;
         }
-
-        let spec_hash = spec_hash(spec)?;
-
-        match &spec.source {
-            ServiceSource::Image { image, tag } => {
-                let existing = current_by_service.remove(&spec.id).and_then(|replicas| {
-                    replicas
-                        .iter()
-                        .find(|container| container.name == container_name(&spec.id))
-                        .cloned()
-                        .or_else(|| replicas.into_iter().next())
-                });
-                let should_replace = existing
-                    .as_ref()
-                    .map(|container| {
-                        container.spec_hash.as_deref() != Some(spec_hash.as_str())
-                            || !matches!(container.state, ServiceState::Running)
-                    })
-                    .unwrap_or(true)
-                    || force;
-
-                if should_replace {
-                    emit_build_line(build_log, &spec.id, "==> Deploy started");
-                    let prepared = async {
-                        if let Some(auth) = &spec.registry_auth {
-                            self.docker_login(auth).await?;
-                        }
-                        emit_build_line(
-                            build_log,
-                            &spec.id,
-                            &format!("==> Pulling image {image}:{tag}"),
-                        );
-                        self.pull_image(image, tag).await
-                    }
-                    .await;
-                    if let Err(error) = prepared {
-                        record_failure(
-                            failed,
-                            statuses,
-                            build_log,
-                            &spec.id,
-                            &error.to_string(),
-                            existing.as_ref(),
-                        );
-                        return Ok(());
-                    }
-                    let image_ref = format!("{image}:{tag}");
-                    let existing_before = existing.clone();
-
-                    match self
-                        .cutover(spec, &spec_hash, &image_ref, existing, build_log)
-                        .await
-                    {
-                        Ok((state, container_id)) => {
-                            applied.push(spec.id.clone());
-                            statuses.push(ServiceStatusEvent {
-                                service_id: spec.id.clone(),
-                                state,
-                                container_id,
-                                deployed: true,
-                            });
-                        }
-                        Err(error) => {
-                            failed.push(FailedApply {
-                                service_id: spec.id.clone(),
-                                reason: redact_credentials(&error.to_string()),
-                            });
-                            statuses.push(ServiceStatusEvent {
-                                service_id: spec.id.clone(),
-                                state: existing_before
-                                    .as_ref()
-                                    .map(|container| container.state.clone())
-                                    .unwrap_or(ServiceState::Crashed),
-                                container_id: existing_before.map(|container| container.id),
-                                deployed: false,
-                            });
-                        }
-                    }
-                } else if let Some(container) = existing {
-                    if let Err(error) = self.update_resources(&container.name, spec).await {
-                        record_failure(
-                            failed,
-                            statuses,
-                            build_log,
-                            &spec.id,
-                            &error.to_string(),
-                            Some(&container),
-                        );
-                        return Ok(());
-                    }
-                    applied.push(spec.id.clone());
-                    statuses.push(ServiceStatusEvent {
-                        service_id: spec.id.clone(),
-                        state: container.state,
-                        container_id: Some(container.id),
-                        deployed: false,
-                    });
-                }
-            }
-            ServiceSource::Git { .. } => {
-                let existing = current_by_service.remove(&spec.id).and_then(|replicas| {
-                    replicas
-                        .iter()
-                        .find(|container| container.name == container_name(&spec.id))
-                        .cloned()
-                        .or_else(|| replicas.into_iter().next())
-                });
-                let forced = force;
-                let should_replace = existing
-                    .as_ref()
-                    .map(|container| {
-                        container.spec_hash.as_deref() != Some(spec_hash.as_str())
-                            || !matches!(container.state, ServiceState::Running)
-                    })
-                    .unwrap_or(true)
-                    || forced;
-                if !should_replace {
-                    let container = existing.as_ref().expect("existing container");
-                    if let Err(error) = self.update_resources(&container.name, spec).await {
-                        record_failure(
-                            failed,
-                            statuses,
-                            build_log,
-                            &spec.id,
-                            &error.to_string(),
-                            Some(container),
-                        );
-                        return Ok(());
-                    }
-                    let container = existing.expect("existing container");
-                    applied.push(spec.id.clone());
-                    statuses.push(ServiceStatusEvent {
-                        service_id: spec.id.clone(),
-                        state: container.state,
-                        container_id: Some(container.id),
-                        deployed: false,
-                    });
-                    return Ok(());
-                }
-                if let Some(auth) = &spec.registry_auth {
-                    if let Err(error) = self.docker_login(auth).await {
-                        record_failure(
-                            failed,
-                            statuses,
-                            build_log,
-                            &spec.id,
-                            &error.to_string(),
-                            existing.as_ref(),
-                        );
-                        return Ok(());
-                    }
-                }
-                // Build before touching the old container: the old one keeps serving
-                // traffic for the entire (potentially multi-minute) build, and a failed
-                // build never takes the service down.
-                match self
-                    .build_git_source(spec, &spec_hash, forced, build_log)
-                    .await
-                {
-                    Ok(image) => {
-                        match self
-                            .cutover(spec, &spec_hash, &image, existing, build_log)
-                            .await
-                        {
-                            Ok((state, container_id)) => {
-                                applied.push(spec.id.clone());
-                                statuses.push(ServiceStatusEvent {
-                                    service_id: spec.id.clone(),
-                                    state,
-                                    container_id,
-                                    deployed: true,
-                                });
-                                self.prune_build_artifacts(&spec.id).await;
-                            }
-                            Err(error) => {
-                                failed.push(FailedApply {
-                                    service_id: spec.id.clone(),
-                                    reason: redact_credentials(&error.to_string()),
-                                });
-                                statuses.push(ServiceStatusEvent {
-                                    service_id: spec.id.clone(),
-                                    state: ServiceState::Crashed,
-                                    container_id: None,
-                                    deployed: false,
-                                });
-                            }
-                        }
-                    }
-                    Err(error) => {
-                        failed.push(FailedApply {
-                            service_id: spec.id.clone(),
-                            reason: redact_credentials(&error.to_string()),
-                        });
-                        statuses.push(ServiceStatusEvent {
-                            service_id: spec.id.clone(),
-                            state: existing
-                                .as_ref()
-                                .map(|container| container.state.clone())
-                                .unwrap_or(ServiceState::Crashed),
-                            container_id: existing.map(|container| container.id),
-                            deployed: false,
-                        });
-                    }
-                }
-            }
-        }
-
         Ok(())
     }
 
     async fn ensure_proxy(&self, proxies: &[ProxyRoute], sites: &PanelSites) -> AgentResult<()> {
-        if proxies.is_empty() && sites.is_empty() {
+        let mut edge = self.edge.lock().await;
+        edge.routes = proxies.to_vec();
+        edge.sites = sites.clone();
+        self.reload_proxy(&edge).await
+    }
+
+    async fn reload_proxy(&self, edge: &Edge) -> AgentResult<()> {
+        if edge.routes.is_empty() && edge.sites.is_empty() {
             let _ = self.docker(&["rm", "-f", CADDY_CONTAINER]).await;
             return Ok(());
         }
 
-        let config = build_caddy_config(proxies, sites);
+        let config = edge.config(&trusted_ranges(
+            &std::env::var("BERTH_TRUSTED_PROXIES").unwrap_or_default(),
+        )?);
         tokio::fs::create_dir_all(CADDY_CONFIG_DIR).await?;
         let config_path = format!("{CADDY_CONFIG_DIR}/caddy.json");
         tokio::fs::write(&config_path, serde_json::to_vec_pretty(&config)?).await?;
@@ -407,6 +442,7 @@ impl DockerReconciler {
         self.ensure_network().await?;
 
         if self.container_running(CADDY_CONTAINER).await {
+            self.join_panel_network().await?;
             self.docker(&[
                 "exec",
                 CADDY_CONTAINER,
@@ -458,7 +494,7 @@ impl DockerReconciler {
             "/etc/berth-caddy/caddy.json",
         ])
         .await?;
-        Ok(())
+        self.join_panel_network().await
     }
 
     /// Provisions SFTP access for `bucket`-templated services: ensures the
@@ -592,28 +628,29 @@ impl DockerReconciler {
         Ok(())
     }
 
-    /// If the agent crashed mid-cutover, a `berth-{id}-next` container may be
-    /// left running instead of (or alongside) the canonical `berth-{id}`
-    /// one. The rest of reconcile assumes the canonical name is what's
-    /// serving traffic, so fix that up first: drop the leftover `-next`
-    /// duplicate if the canonical container is already there, otherwise
-    /// promote it by renaming it into place.
+    // A staged candidate is never evidence of a successful health check.
     async fn heal_orphaned_next_containers(&self, busy: &HashSet<String>) -> AgentResult<()> {
         let containers = self.list_managed_containers().await?;
-
-        for container in &containers {
-            if !container.name.ends_with("-next") || busy.contains(&container.service_id) {
+        for c in &containers {
+            if busy.contains(&c.service_id) {
                 continue;
             }
-
-            let canonical = container_name(&container.service_id);
-            if containers.iter().any(|other| other.name == canonical) {
-                self.remove_container(&container.name).await?;
-            } else {
-                let _ = self.docker(&["rename", &container.name, &canonical]).await;
+            if let Some(target) = c.name.strip_suffix("-next") {
+                if replica_index(&c.service_id, target).is_some() {
+                    self.remove_container(&c.id).await?;
+                }
+            }
+            if let Some((target, id)) = c.name.rsplit_once("-previous-") {
+                if id != c.id || replica_index(&c.service_id, target).is_none() {
+                    continue;
+                }
+                if containers.iter().any(|other| other.name == target) {
+                    self.remove_container(&c.id).await?;
+                } else {
+                    self.docker(&["rename", &c.id, target]).await?;
+                }
             }
         }
-
         Ok(())
     }
 
@@ -638,6 +675,7 @@ impl DockerReconciler {
     }
 
     pub async fn remove_service(&self, service_id: &str) -> AgentResult<bool> {
+        self.edge.lock().await.probes.remove(service_id);
         let containers = self.list_managed_containers().await?;
         let mut removed = false;
 
@@ -652,79 +690,6 @@ impl DockerReconciler {
         }
 
         Ok(removed)
-    }
-
-    async fn sync_replica_count(
-        &self,
-        spec: &ServiceSpec,
-        build_log: Option<&BuildLogSink>,
-    ) -> AgentResult<()> {
-        if spec.replicas <= 1 {
-            let containers = self.list_managed_containers().await?;
-            for container in containers
-                .iter()
-                .filter(|container| container.service_id == spec.id)
-            {
-                if container.name != container_name(&spec.id) {
-                    self.remove_container(&container.name).await?;
-                }
-            }
-            return Ok(());
-        }
-
-        let image = match &spec.source {
-            ServiceSource::Image { image, tag } => format!("{image}:{tag}"),
-            ServiceSource::Git { .. } => self
-                .docker(&[
-                    "inspect",
-                    "-f",
-                    "{{.Config.Image}}",
-                    &container_name(&spec.id),
-                ])
-                .await?
-                .trim()
-                .to_string(),
-        };
-        let desired_hash = spec_hash(spec)?;
-        let containers = self.list_managed_containers().await?;
-        let service_containers: Vec<ManagedContainer> = containers
-            .into_iter()
-            .filter(|container| container.service_id == spec.id)
-            .collect();
-
-        for index in 1..spec.replicas {
-            let name = replica_container_name(&spec.id, index);
-            let existing = service_containers
-                .iter()
-                .find(|container| container.name == name)
-                .cloned();
-            if existing.as_ref().is_some_and(|container| {
-                container.spec_hash.as_deref() == Some(desired_hash.as_str())
-                    && matches!(container.state, ServiceState::Running)
-            }) {
-                self.update_resources(&name, spec).await?;
-                continue;
-            }
-
-            let (state, _) = self
-                .cutover_named(spec, &desired_hash, &image, existing, &name, build_log)
-                .await?;
-            if !matches!(state, ServiceState::Running) {
-                return Err(
-                    format!("replica {index} for {} did not become healthy", spec.id).into(),
-                );
-            }
-        }
-
-        for container in &service_containers {
-            if let Some(index) = replica_index(&spec.id, &container.name) {
-                if index >= spec.replicas {
-                    self.remove_container(&container.name).await?;
-                }
-            }
-        }
-
-        Ok(())
     }
 
     async fn list_managed_containers(&self) -> AgentResult<Vec<ManagedContainer>> {
@@ -814,6 +779,8 @@ impl DockerReconciler {
             spec.resources.cpu_cores.to_string(),
             "--memory".to_string(),
             format!("{}m", spec.resources.memory_mb),
+            "--memory-swap".into(),
+            format!("{}m", spec.resources.memory_mb.saturating_mul(2)),
         ];
         if let Some(cpu_shares) = spec.resources.cpu_shares {
             args.push("--cpu-shares".to_string());
@@ -882,16 +849,9 @@ impl DockerReconciler {
         &self,
         spec: &ServiceSpec,
         spec_hash: &str,
-        built_image: Option<&str>,
+        image_ref: &str,
         name: &str,
-        attach_aliases: bool,
     ) -> AgentResult<String> {
-        let image_ref = match (&spec.source, built_image) {
-            (_, Some(image)) => image.to_string(),
-            (ServiceSource::Image { image, tag }, None) => format!("{image}:{tag}"),
-            (ServiceSource::Git { .. }, None) => return Err("git source was not built".into()),
-        };
-
         self.ensure_network().await?;
 
         let mut mounted_volumes = Vec::new();
@@ -929,13 +889,10 @@ impl DockerReconciler {
             "--network".to_string(),
             BERTH_NETWORK.to_string(),
         ];
+        sandbox(&mut args, spec);
         if let Some(platform) = &spec.target_platform {
             args.splice(1..1, ["--platform".to_string(), platform.clone()]);
         }
-        if attach_aliases {
-            append_network_aliases(&mut args, spec);
-        }
-
         if let Some(cpu_shares) = spec.resources.cpu_shares {
             args.push("--cpu-shares".to_string());
             args.push(cpu_shares.to_string());
@@ -970,7 +927,7 @@ impl DockerReconciler {
             }
         }
 
-        args.push(image_ref);
+        args.push(image_ref.to_string());
         for part in &spec.command {
             args.push(part.clone());
         }
@@ -981,148 +938,18 @@ impl DockerReconciler {
         Ok(output.lines().next().unwrap_or_default().trim().to_string())
     }
 
-    /// Starts `image` as the new version of `spec` and swaps it in for `existing`
-    /// (if any) with no observable downtime: the new container is started
-    /// alongside the old one under a temporary name, health-checked, and only
-    /// then does the old container get removed and the new one renamed into
-    /// its place. Falls back to stop-then-start when the service publishes a
-    /// host port directly (not behind Caddy), since Docker can't bind two
-    /// containers to the same host port at once.
-    async fn cutover(
-        &self,
-        spec: &ServiceSpec,
-        spec_hash: &str,
-        image: &str,
-        existing: Option<ManagedContainer>,
-        build_log: Option<&BuildLogSink>,
-    ) -> AgentResult<(ServiceState, Option<String>)> {
-        self.cutover_named(
-            spec,
-            spec_hash,
-            image,
-            existing,
-            &container_name(&spec.id),
-            build_log,
-        )
-        .await
-    }
-
-    async fn cutover_named(
-        &self,
-        spec: &ServiceSpec,
-        spec_hash: &str,
-        image: &str,
-        existing: Option<ManagedContainer>,
-        target_name: &str,
-        build_log: Option<&BuildLogSink>,
-    ) -> AgentResult<(ServiceState, Option<String>)> {
-        self.run_release_command(spec, image, build_log).await?;
-        emit_build_line(build_log, &spec.id, "==> Starting container");
-        let publishes_host_port = spec
-            .ports
-            .iter()
-            .any(|port| port.public && port.domain.is_none());
-
-        if publishes_host_port {
-            if let Some(old) = existing {
-                self.remove_container(&old.name).await?;
-            }
-            let container_id = self
-                .run_service(spec, spec_hash, Some(image), target_name, true)
-                .await?;
-            emit_build_line(build_log, &spec.id, "==> Container started");
-            return Ok((ServiceState::Running, Some(container_id)));
-        }
-
-        let Some(old) = existing else {
-            let container_id = self
-                .run_service(
-                    spec,
-                    spec_hash,
-                    Some(image),
-                    target_name,
-                    target_name == container_name(&spec.id),
-                )
-                .await?;
-            if target_name != container_name(&spec.id) {
-                if let Err(error) = self.wait_until_healthy(target_name, spec).await {
-                    self.remove_container(target_name).await?;
-                    return Err(error);
-                }
-                self.connect_service_aliases(target_name, spec).await?;
-            }
-            emit_build_line(build_log, &spec.id, "==> Container started");
-            return Ok((ServiceState::Running, Some(container_id)));
-        };
-
-        let next_name = if target_name == container_name(&spec.id) {
-            container_name_next(&spec.id)
-        } else {
-            format!("{target_name}-next")
-        };
-        let _ = self.remove_container(&next_name).await;
-        let stopped_old_first = stops_old_before_start(spec);
-        if stopped_old_first {
-            emit_build_line(
-                build_log,
-                &spec.id,
-                "==> Stopping the previous version first (this service must run only once)",
-            );
-            self.docker(&[
-                "stop",
-                "-t",
-                &stop_timeout_seconds(spec).to_string(),
-                &old.name,
-            ])
-            .await?;
-        }
-        let container_id = match self
-            .run_service(spec, spec_hash, Some(image), &next_name, false)
-            .await
-        {
-            Ok(id) => id,
-            Err(error) => {
-                if stopped_old_first {
-                    let _ = self.docker(&["start", &old.name]).await;
-                }
-                return Err(error);
-            }
-        };
-
-        emit_build_line(build_log, &spec.id, "==> Waiting for health check");
-        match self.wait_until_healthy(&next_name, spec).await {
-            Ok(()) => {
-                emit_build_line(build_log, &spec.id, "==> Container healthy");
-                self.connect_service_aliases(&next_name, spec).await?;
-                self.retire_old_container(&old.name, spec, build_log)
-                    .await?;
-                self.docker(&["rename", &next_name, target_name]).await?;
-                Ok((ServiceState::Running, Some(container_id)))
-            }
-            Err(error) => {
-                emit_build_line(
-                    build_log,
-                    &spec.id,
-                    &format!("==> Health check failed: {error}"),
-                );
-                self.remove_container(&next_name).await?;
-                if stopped_old_first {
-                    emit_build_line(build_log, &spec.id, "==> Restarting the previous version");
-                    let _ = self.docker(&["start", &old.name]).await;
-                }
-                Err(error)
-            }
-        }
-    }
-
     async fn connect_service_aliases(
         &self,
         container: &str,
         spec: &ServiceSpec,
+        target: &str,
     ) -> AgentResult<()> {
         self.docker(&["network", "disconnect", BERTH_NETWORK, container])
             .await?;
-        let aliases = service_network_aliases(spec);
+        let mut aliases = service_network_aliases(spec);
+        if target == container_name(&spec.id) {
+            aliases.push(replica_container_name(&spec.id, 0));
+        }
         let mut args = vec!["network".to_string(), "connect".to_string()];
         for alias in aliases {
             args.push("--alias".to_string());
@@ -1140,66 +967,30 @@ impl DockerReconciler {
     /// staying `running` past a short grace period otherwise. Bails out early
     /// if the container exits.
     async fn wait_until_healthy(&self, name: &str, spec: &ServiceSpec) -> AgentResult<()> {
-        let (interval, timeout, attempts, path, port) = match &spec.health_check {
-            Some(check) => (
-                std::time::Duration::from_secs(check.interval_seconds.max(1)),
-                std::time::Duration::from_secs(check.timeout_seconds.max(1)),
-                check.retries.max(1),
-                check.path.clone(),
-                check.port,
-            ),
-            None => (
-                std::time::Duration::from_secs(2),
-                std::time::Duration::from_secs(2),
-                5,
-                None,
-                None,
-            ),
-        };
-
+        let probe = Probe::from_spec(spec)?;
+        let attempts = probe.as_ref().map_or(6, |p| p.retries);
+        let interval = Duration::from_secs(probe.as_ref().map_or(1, |p| p.interval));
         for attempt in 0..attempts {
             if attempt > 0 {
                 tokio::time::sleep(interval).await;
             }
-
             let status = self
-                .docker(&["inspect", "-f", "{{.State.Status}}", name])
-                .await
-                .unwrap_or_default();
-            let status = status.trim();
-            if status == "exited" || status == "dead" {
-                return Err(format!("container {name} exited during startup").into());
+                .docker(&["inspect", "-f", "{{.State.Status}} {{.RestartCount}}", name])
+                .await?;
+            if status != "running 0" {
+                return Err(format!(
+                    "container {name} exited or restarted during startup ({status})"
+                )
+                .into());
             }
-            if status != "running" {
-                continue;
-            }
-
-            let Some(check_path) = path.as_deref() else {
-                return Ok(());
-            };
-
-            let Ok(ip) = self.container_ip(name).await else {
-                continue;
-            };
-            if ip.is_empty() {
-                continue;
-            }
-
-            let check_port = port
-                .or_else(|| spec.ports.first().map(|mapping| mapping.container_port))
-                .unwrap_or(80);
-            let url = format!("http://{ip}:{check_port}{check_path}");
-
-            let Ok(client) = reqwest::Client::builder().timeout(timeout).build() else {
-                continue;
-            };
-            if let Ok(response) = client.get(&url).send().await {
-                if response.status().is_success() {
+            if let Some(check) = &probe {
+                if check.healthy(&self.container_ip(name).await?).await {
                     return Ok(());
                 }
+            } else if attempt + 1 == attempts {
+                return Ok(());
             }
         }
-
         Err(format!("service did not become healthy after {attempts} attempts").into())
     }
 
@@ -1674,6 +1465,107 @@ impl DockerReconciler {
     }
 }
 
+fn up_to_date(c: Option<&ManagedContainer>, hash: &str) -> bool {
+    c.is_some_and(|c| {
+        c.spec_hash.as_deref() == Some(hash) && matches!(c.state, ServiceState::Running)
+    })
+}
+
+fn health_policy(spec: &ServiceSpec) -> AgentResult<Option<crate::protocol::HealthCheck>> {
+    let check = spec.health_check.clone().or_else(|| {
+        env_value(spec, "BERTH_HEALTH_PATH").map(|path| crate::protocol::HealthCheck {
+            path: Some(path),
+            port: None,
+            interval_seconds: 5,
+            timeout_seconds: 2,
+            retries: 6,
+        })
+    });
+    if let Some(path) = check.as_ref().and_then(|c| c.path.as_ref()) {
+        if !path.starts_with('/')
+            || path.starts_with("//")
+            || path.contains(['\\', '{', '}'])
+            || path.chars().any(char::is_whitespace)
+        {
+            return Err("invalid HTTP health path".into());
+        }
+    }
+    Ok(check)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Probe {
+    path: String,
+    port: u16,
+    interval: u64,
+    timeout: u64,
+    retries: u32,
+    replicas: u32,
+}
+impl Probe {
+    fn from_spec(spec: &ServiceSpec) -> AgentResult<Option<Self>> {
+        let Some(check) = health_policy(spec)? else {
+            return Ok(None);
+        };
+        Ok(check.path.map(|path| Self {
+            path,
+            port: check
+                .port
+                .or_else(|| spec.ports.first().map(|p| p.container_port))
+                .unwrap_or(80),
+            interval: check.interval_seconds.max(1),
+            timeout: check.timeout_seconds.max(1),
+            retries: check.retries.max(1),
+            replicas: spec.replicas,
+        }))
+    }
+
+    async fn healthy(&self, ip: &str) -> bool {
+        if ip.parse::<std::net::Ipv4Addr>().is_err() {
+            return false;
+        }
+        let Ok(client) = reqwest::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(Duration::from_secs(self.timeout))
+            .build()
+        else {
+            return false;
+        };
+        client
+            .get(format!("http://{ip}:{}{}", self.port, self.path))
+            .send()
+            .await
+            .is_ok_and(|r| r.status().is_success())
+    }
+}
+
+#[derive(Debug, Default)]
+struct Edge {
+    routes: Vec<ProxyRoute>,
+    sites: PanelSites,
+    probes: HashMap<String, Probe>,
+}
+
+fn trusted_ranges(input: &str) -> AgentResult<Vec<String>> {
+    if input.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    input
+        .split(',')
+        .map(|item| {
+            let item = item.trim();
+            let (address, prefix) = item.split_once('/').ok_or("expected trusted proxy CIDR")?;
+            let ip = address.parse::<std::net::IpAddr>()?;
+            let bits = prefix.parse::<u8>()?;
+            if bits == 0 || bits > if ip.is_ipv4() { 32 } else { 128 } {
+                return Err("invalid trusted proxy prefix".into());
+            }
+            Ok(format!("{ip}/{bits}"))
+        })
+        .collect()
+}
+
 const DRAINING_MARKER: &str = "-draining-";
 /// A container that is stopped with `docker stop` and no explicit timeout waits this long before it is killed.
 const DEFAULT_STOP_TIMEOUT_SECONDS: u32 = 10;
@@ -1715,6 +1607,27 @@ fn release_container_name(service_id: &str) -> String {
     format!("berth-{service_id}-release")
 }
 
+// Only the host operator may exempt a service. Service environment variables
+// are controlled by deployers and must never turn off the sandbox.
+fn sandbox(args: &mut Vec<String>, spec: &ServiceSpec) {
+    if std::env::var("BERTH_SANDBOX_EXCEPTIONS")
+        .unwrap_or_default()
+        .split(',')
+        .any(|id| id.trim() == spec.id)
+    {
+        return;
+    }
+    args.extend(
+        [
+            "--security-opt=no-new-privileges",
+            "--cap-drop=NET_RAW",
+            "--cap-drop=MKNOD",
+            "--cap-drop=AUDIT_WRITE",
+        ]
+        .map(str::to_owned),
+    );
+}
+
 fn release_command_args(spec: &ServiceSpec, image: &str, command: &str) -> Vec<String> {
     let mut args = vec![
         "run".to_string(),
@@ -1730,6 +1643,7 @@ fn release_command_args(spec: &ServiceSpec, image: &str, command: &str) -> Vec<S
         "--entrypoint".to_string(),
         "sh".to_string(),
     ];
+    sandbox(&mut args, spec);
     if let Some(platform) = &spec.target_platform {
         args.splice(1..1, ["--platform".to_string(), platform.clone()]);
     }
@@ -1813,10 +1727,6 @@ fn niced_command(program: &str) -> Command {
     }
 }
 
-fn container_name_next(service_id: &str) -> String {
-    format!("berth-{service_id}-next")
-}
-
 fn replica_container_name(service_id: &str, index: u32) -> String {
     format!("berth-{service_id}-replica-{index}")
 }
@@ -1860,13 +1770,6 @@ fn service_network_aliases(spec: &ServiceSpec) -> Vec<String> {
 
 fn is_panel_alias(alias: &str) -> bool {
     PANEL_RESERVED_ALIASES.contains(&alias.to_ascii_lowercase().as_str())
-}
-
-fn append_network_aliases(args: &mut Vec<String>, spec: &ServiceSpec) {
-    for alias in service_network_aliases(spec) {
-        args.push("--network-alias".to_string());
-        args.push(alias);
-    }
 }
 
 fn env_value(spec: &ServiceSpec, key: &str) -> Option<String> {
@@ -2328,17 +2231,29 @@ fn status_page_routes(domain: &str) -> [serde_json::Value; 4] {
     ]
 }
 
+#[cfg(test)]
 fn build_caddy_config(proxies: &[ProxyRoute], sites: &PanelSites) -> serde_json::Value {
-    use serde_json::json;
+    Edge {
+        routes: proxies.to_vec(),
+        sites: sites.clone(),
+        ..Default::default()
+    }
+    .config(&[])
+}
 
-    let mut sorted: Vec<&ProxyRoute> = proxies.iter().collect();
-    // Within the same host, a scoped path (e.g. "/api") must be tried before
-    // the whole-domain catch-all ("/"), or the catch-all would win first and
-    // the scoped route would never be reached. Caddy evaluates routes in
-    // array order and stops at the first match.
-    sorted.sort_by_key(|route| route.path == "/");
+impl Edge {
+    fn config(&self, trusted: &[String]) -> serde_json::Value {
+        let (proxies, sites) = (&self.routes, &self.sites);
+        use serde_json::json;
 
-    let mut routes: Vec<serde_json::Value> = sorted
+        let mut sorted: Vec<&ProxyRoute> = proxies.iter().collect();
+        // Within the same host, a scoped path (e.g. "/api") must be tried before
+        // the whole-domain catch-all ("/"), or the catch-all would win first and
+        // the scoped route would never be reached. Caddy evaluates routes in
+        // array order and stops at the first match.
+        sorted.sort_by_key(|route| route.path == "/");
+
+        let mut routes: Vec<serde_json::Value> = sorted
         .iter()
         .map(|route| {
             let mut matcher = json!({ "host": [route.domain] });
@@ -2347,56 +2262,68 @@ fn build_caddy_config(proxies: &[ProxyRoute], sites: &PanelSites) -> serde_json:
                 // prefix, so "/api" doesn't also swallow "/apiary".
                 matcher["path"] = json!([route.path.clone(), format!("{}/*", route.path)]);
             }
+            let mut proxy=service_reverse_proxy(&route.service_id, route.target_port, &route.request_headers);
+            if let Some(probe)=self.probes.get(&route.service_id) {
+                // Caddy only runs active checks on static upstreams.
+                proxy.as_object_mut().unwrap().remove("dynamic_upstreams");
+                proxy["upstreams"]=json!((0..probe.replicas).map(|i|json!({"dial":format!("{}:{}",replica_container_name(&route.service_id,i),route.target_port)})).collect::<Vec<_>>());
+                proxy["health_checks"]["active"]=json!({"uri":probe.path,"port":probe.port,"interval":format!("{}s",probe.interval),"timeout":format!("{}s",probe.timeout),"expect_status":2});
+            }
             json!({
                 "match": [matcher],
-                "handle": [strip_identifying_headers(), service_reverse_proxy(&route.service_id, route.target_port, &route.request_headers)]
+                "handle": [strip_identifying_headers(), proxy]
             })
         })
         .collect();
 
-    if let Some(panel) = &sites.panel {
-        // Both ports have explicit routes, so automatic HTTPS cannot insert this redirect.
-        routes.push(https_redirect(&panel.domain));
-        routes.push(json!({
-            "match": [{ "host": [panel.domain] }],
-            "handle": [strip_identifying_headers(), panel_ui_proxy()]
-        }));
-    }
-    for domain in &sites.status_domains {
-        routes.extend(status_page_routes(domain));
-    }
-
-    let mut server = json!({
-        "listen": [":80", ":443"],
-        "routes": routes,
-        "logs": { "default_logger_name": "access" },
-    });
-
-    let skip: Vec<&str> = proxies
-        .iter()
-        .filter(|route| !route.tls)
-        .map(|route| route.domain.as_str())
-        .collect();
-    if !skip.is_empty() {
-        server["automatic_https"] = json!({ "skip": skip });
-    }
-
-    let mut config = json!({
-        "logging": edge_logging(),
-        "apps": { "http": { "servers": { "berth": server } } }
-    });
-
-    if let Ok(email) = std::env::var("BERTH_ACME_EMAIL") {
-        if !email.trim().is_empty() {
-            config["apps"]["tls"] = json!({
-                "automation": {
-                    "policies": [{ "issuers": [{ "module": "acme", "email": email }] }]
-                }
-            });
+        if let Some(panel) = &sites.panel {
+            // Both ports have explicit routes, so automatic HTTPS cannot insert this redirect.
+            routes.push(https_redirect(&panel.domain));
+            routes.push(json!({
+                "match": [{ "host": [panel.domain] }],
+                "handle": [strip_identifying_headers(), panel_ui_proxy()]
+            }));
         }
-    }
+        for domain in &sites.status_domains {
+            routes.extend(status_page_routes(domain));
+        }
 
-    config
+        let mut server = json!({
+            "listen": [":80", ":443"],
+            "routes": routes,
+            "logs": { "default_logger_name": "access" },
+        });
+
+        if !trusted.is_empty() {
+            server["trusted_proxies"] = json!({"source":"static","ranges":trusted});
+            server["trusted_proxies_strict"] = json!(1);
+        }
+        let skip: Vec<&str> = proxies
+            .iter()
+            .filter(|route| !route.tls)
+            .map(|route| route.domain.as_str())
+            .collect();
+        if !skip.is_empty() {
+            server["automatic_https"] = json!({ "skip": skip });
+        }
+
+        let mut config = json!({
+            "logging": edge_logging(),
+            "apps": { "http": { "servers": { "berth": server } } }
+        });
+
+        if let Ok(email) = std::env::var("BERTH_ACME_EMAIL") {
+            if !email.trim().is_empty() {
+                config["apps"]["tls"] = json!({
+                    "automation": {
+                        "policies": [{ "issuers": [{ "module": "acme", "email": email }] }]
+                    }
+                });
+            }
+        }
+
+        config
+    }
 }
 
 #[cfg(test)]
@@ -2840,10 +2767,23 @@ mod spec_hash_tests {
                 hooks += 1;
             }
         }
+        let security = docker
+            .docker(&[
+                "inspect",
+                "-f",
+                "{{.HostConfig.SecurityOpt}} {{.HostConfig.CapDrop}}",
+                &container_name(&service.id),
+            ])
+            .await;
         service.resources.memory_mb = 1280;
         let update = docker.apply_service(&service, false, None).await;
         docker.remove_service(&service.id).await.unwrap();
         assert!(result.failed.is_empty(), "{result:?}");
+        let security = security.unwrap();
+        assert!(
+            security.contains("no-new-privileges") && security.contains("NET_RAW"),
+            "{security}"
+        );
         assert_eq!((hooks, update.failed.len()), (1, 0), "{update:?}");
     }
 
@@ -2898,6 +2838,109 @@ mod spec_hash_tests {
             .as_ref()
             .unwrap()
             .starts_with(&live[0].id));
+    }
+
+    #[tokio::test]
+    #[ignore = "requires Docker and alpine:3"]
+    async fn readiness_monitor_restarts_an_unresponsive_container() {
+        let docker = DockerReconciler::new("docker");
+        let service = deployment(1);
+        let name = container_name(&service.id);
+        docker.ensure_network().await.unwrap();
+        let id = docker
+            .docker(&[
+                "run",
+                "-d",
+                "--name",
+                &name,
+                "--stop-timeout",
+                "1",
+                "--network",
+                BERTH_NETWORK,
+                "alpine:3",
+                "sleep",
+                "300",
+            ])
+            .await
+            .unwrap();
+        let started = || docker.docker_started(&id);
+        let before = started().await.unwrap();
+        let container = ManagedContainer {
+            id: id.clone(),
+            name,
+            service_id: service.id,
+            spec_hash: None,
+            state: ServiceState::Running,
+        };
+        let probe = Probe {
+            path: "/ready".into(),
+            port: 9999,
+            interval: 1,
+            timeout: 1,
+            retries: 2,
+            replicas: 1,
+        };
+        let watcher = docker.monitor(&container, &probe);
+        let changed = async {
+            loop {
+                tokio::time::sleep(Duration::from_millis(300)).await;
+                if started().await.is_ok_and(|time| time != before) {
+                    break;
+                }
+            }
+        };
+        let restarted = tokio::select! {
+            _=watcher=>false,
+            result=tokio::time::timeout(Duration::from_secs(20),changed)=>result.is_ok(),
+        };
+        docker.remove_container(&id).await.unwrap();
+        assert!(restarted);
+    }
+
+    impl DockerReconciler {
+        async fn docker_started(&self, id: &str) -> AgentResult<String> {
+            self.docker(&["inspect", "-f", "{{.State.StartedAt}}", id])
+                .await
+        }
+    }
+
+    #[test]
+    fn readiness_probe_and_trusted_proxy_configuration() {
+        let service = spec(
+            json!({"replicas":3,"env":[{"key":"BERTH_HEALTH_PATH","value":"/ready","isSecret":false}]}),
+        );
+        let route:ProxyRoute=serde_json::from_value(json!({"domain":"app.example.org","path":"/","serviceId":"svc1","targetPort":80,"tls":true,"forceHttps":true})).unwrap();
+        let mut edge = Edge {
+            routes: vec![route],
+            ..Default::default()
+        };
+        edge.probes.insert(
+            service.id.clone(),
+            Probe::from_spec(&service).unwrap().unwrap(),
+        );
+        for invalid in ["0.0.0.0/0", "::/0", "x/32", "192.0.2.1/33"] {
+            assert!(trusted_ranges(invalid).is_err());
+        }
+        let config = edge.config(&trusted_ranges("192.0.2.1/32, 2001:db8::/64").unwrap());
+        if let Ok(path) = std::env::var("BERTH_PROBE_DUMP") {
+            std::fs::write(path, config.to_string()).unwrap();
+        }
+        let server = &config["apps"]["http"]["servers"]["berth"];
+        let proxy = &server["routes"][0]["handle"][1];
+        assert_eq!(
+            proxy["health_checks"]["active"]["uri"], "/ready",
+            "{}",
+            service.name
+        );
+        assert_eq!(proxy["upstreams"].as_array().unwrap().len(), 3);
+        assert_eq!(server["trusted_proxies_strict"], 1);
+    }
+
+    #[test]
+    fn readiness_release_sandbox() {
+        let args = release_command_args(&deployment(1), "alpine:3", "true");
+        assert!(args.iter().any(|s| s == "--security-opt=no-new-privileges"));
+        assert!(args.iter().any(|s| s == "--cap-drop=NET_RAW"));
     }
 
     #[test]

@@ -12,6 +12,7 @@ export interface AppConfig {
   corsOrigin: string;
   localBootstrapToken: string;
   setupKey: string;
+  requireMfa: boolean;
   uiProxyHost: string;
   edgeProxyHost: string;
   localHostname: string;
@@ -52,6 +53,7 @@ export default (): AppConfig => ({
     .filter(Boolean),
   corsOrigin: process.env.BERTH_CORS_ORIGIN ?? 'http://localhost:3000',
   localBootstrapToken: process.env.BERTH_LOCAL_BOOTSTRAP ?? '',
+  requireMfa: !['', '0', 'false'].includes(process.env.BERTH_REQUIRE_MFA ?? ''),
   setupKey: process.env.BERTH_SETUP_KEY ?? '',
   uiProxyHost: process.env.BERTH_UI_PROXY_HOST ?? '',
   edgeProxyHost: process.env.BERTH_EDGE_PROXY_HOST ?? '',

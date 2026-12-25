@@ -42,6 +42,7 @@ export class SocketAuthService {
         secret: this.config.get<string>('jwtSecret'),
       });
       // Only a finished session counts, never a half-signed-in MFA challenge.
+      if (this.config.get<boolean>('requireMfa') === true && payload.mfaVerified !== true) return null;
       if (!payload.sid || (payload.type && payload.type !== 'session')) return null;
       return await this.current({
         userId: payload.sub,

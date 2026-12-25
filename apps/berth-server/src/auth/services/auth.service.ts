@@ -81,6 +81,7 @@ export class AuthService {
   }
 
   async register(dto: RegisterDto, context: SessionContext): Promise<SessionDto> {
+    this.requireEnrollmentWindow();
     const existing = await this.users.count();
     if (existing > 0) {
       throw new BadRequestException('Setup already completed — sign in instead');
@@ -200,7 +201,7 @@ export class AuthService {
     }
 
     await this.users.touchLastActive(user.id);
-    return this.buildSession(user, context);
+    return this.buildSession(user, context, undefined, true);
   }
 
   async logout(sessionToken: string | undefined): Promise<void> {
@@ -258,6 +259,7 @@ export class AuthService {
       throw new BadRequestException('Invite link is invalid or expired');
     }
 
+    this.requireEnrollmentWindow();
     const passwordHash = await argon2.hash(password);
     const user = await this.users.setPasswordAndActivate(
       record.userId,
@@ -321,7 +323,7 @@ export class AuthService {
     await this.sessions.deleteAll(record.userId);
     await this.users.revokeTokens(record.userId);
     // The link alone must not get past two-factor: they sign in with the new password and their code.
-    if (user.totpEnabled) return null;
+    if (user.totpEnabled || this.configService.get<boolean>('requireMfa') === true) return null;
     return this.buildSession(user, context);
   }
 
@@ -377,6 +379,7 @@ export class AuthService {
   }
 
   async disableTotp(userId: string, password: string): Promise<void> {
+    this.requireEnrollmentWindow();
     const user = await this.users.findById(userId);
     if (!user) throw new UnauthorizedException('Session user not found');
 
@@ -441,11 +444,19 @@ export class AuthService {
     return { url: `https://github.com/login/oauth/authorize?${params}` };
   }
 
+  private requireEnrollmentWindow(): void {
+    if (this.configService.get<boolean>('requireMfa') === true) {
+      throw new ForbiddenException('MFA is mandatory. Contact the panel operator for enrollment.');
+    }
+  }
+
   private async buildSession(
     user: User,
     context: SessionContext,
     expiresIn?: number,
+    mfaVerified = false,
   ): Promise<SessionDto> {
+    if (!mfaVerified) this.requireEnrollmentWindow();
     const session = await this.sessions.create({
       orgId: user.orgId,
       userId: user.id,
@@ -458,6 +469,7 @@ export class AuthService {
       role: user.role,
       type: 'session',
       sid: session.id,
+      mfaVerified,
     };
     const token = await this.jwtService.signAsync(payload, expiresIn ? { expiresIn } : undefined);
     return { user: UserMapper.toAuthUser(user), token };

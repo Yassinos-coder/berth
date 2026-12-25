@@ -74,6 +74,9 @@ export class JwtAuthGuard implements CanActivate {
     if (payload.type === 'mfa_challenge') {
       throw new UnauthorizedException('MFA verification required');
     }
+    if (this.configService.get<boolean>('requireMfa') === true && payload.mfaVerified !== true) {
+      throw new UnauthorizedException('MFA verification required');
+    }
     if (!payload.sid) {
       throw new UnauthorizedException('Session expired, log in again');
     }

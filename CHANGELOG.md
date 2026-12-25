@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.36.0] - 2026-12-25
+
+### Added
+- Services can set `BERTH_HEALTH_PATH` for startup checks, active Caddy probes and automatic restarts.
+- Operators can roll an image tag across three servers with rollback and check panel availability from another host.
+
+### Fixed
+- Run the release command once per deployment, check every candidate before promotion and restore previous containers if a replica fails.
+- Require five seconds of continuous uptime without an HTTP check and raise the swap limit with memory.
+
+### Security
+- Prevent privilege escalation and drop NET_RAW, MKNOD and AUDIT_WRITE on new service and release containers by default.
+- Isolate the panel network, require a database password and install Compose through the package manager.
+- Add optional mandatory MFA for panel sessions and explicit trusted proxy ranges for the edge.
+
 ## [0.35.1] - 2026-12-25
 
 ### Changed

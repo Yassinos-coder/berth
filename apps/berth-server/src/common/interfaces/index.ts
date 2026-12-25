@@ -6,6 +6,7 @@ export interface JwtPayload {
   role: Role;
   type?: 'session';
   sid?: string;
+  mfaVerified?: boolean;
 }
 
 export interface MfaChallengePayload {

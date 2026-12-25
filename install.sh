@@ -66,15 +66,6 @@ install_base_packages() {
   esac
 }
 
-ensure_compose() {
-  docker compose version >/dev/null 2>&1 && return 0
-  local dir="/usr/libexec/docker/cli-plugins"
-  install -d "$dir"
-  curl -fsSL "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-$(uname -m)" \
-    -o "$dir/docker-compose"
-  chmod +x "$dir/docker-compose"
-}
-
 install_docker_if_needed() {
   if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
     log "docker + compose already present"
@@ -93,11 +84,10 @@ install_docker_if_needed() {
         docker-buildx-plugin docker-compose-plugin
       ;;
     dnf | yum)
-      "$PKG" install -y docker
+      "$PKG" install -y docker docker-compose-plugin
       ;;
   esac
   systemctl enable --now docker
-  ensure_compose
   command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1
 }
 
