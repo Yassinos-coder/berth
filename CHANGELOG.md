@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.36.2] - 2026-12-26
+
+### Security
+
+- An address that keeps hitting a rate limit, such as one guessing passwords, is banned again. The nestjs-shield 2.0.0 upgrade in 0.36.1 had stopped counting those refusals.
+
 ## [0.36.1] - 2026-12-26
 
 ### Changed
