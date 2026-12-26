@@ -54,7 +54,7 @@
         "ioredis": "^6.2.0",
         "jose": "^6.3.1",
         "jsonwebtoken": "^9.0.3",
-        "nestjs-shield": "^1.3.3",
+        "nestjs-shield": "^2.0.0",
         "node-forge": "^1.4.5",
         "nodemailer": "^10.6.7",
         "openid-client": "^6.9.1",
@@ -1466,7 +1466,7 @@
 
     "negotiator": ["negotiator@1.0.0", "", {}, "sha512-8Ofs/AUQh8MaEcrlq5xOX0CQ9ypTF5dl78mjlMNfOK08fzpgTHQRQPBxcPlEtIw0yRpws+Zo/3r+5WRby7u3Gg=="],
 
-    "nestjs-shield": ["nestjs-shield@1.3.3", "", { "dependencies": { "ipaddr.js": "^2.2.0" }, "peerDependencies": { "@nestjs/common": "^9.0.0 || ^10.0.0 || ^11.0.0 || ^12.0.0", "@nestjs/core": "^9.0.0 || ^10.0.0 || ^11.0.0 || ^12.0.0", "ioredis": "*", "reflect-metadata": "^0.1.13 || ^0.2.0", "rxjs": "^7.0.0" }, "optionalPeers": ["ioredis"] }, "sha512-mhTyHspEM6vrM2RNYmsj7qaczQSAYjHkHf1ucuDjeH34QdxZIMRZ3Ag+TxH562aLShNDTU+EuMZwe97/iJenEw=="],
+    "nestjs-shield": ["nestjs-shield@2.0.0", "", { "dependencies": { "ipaddr.js": "^2.2.0" }, "peerDependencies": { "@nestjs/common": "^9.0.0 || ^10.0.0 || ^11.0.0 || ^12.0.0", "@nestjs/core": "^9.0.0 || ^10.0.0 || ^11.0.0 || ^12.0.0", "ioredis": "*", "reflect-metadata": "^0.1.13 || ^0.2.0", "rxjs": "^7.0.0" }, "optionalPeers": ["ioredis"] }, "sha512-1EeV5wSJUam/mVQe4eXpUzVNaI+C/96KkYwqqIwZEIpgIHOES+o+BAxvAtzDC1ZdHtn8J0fAHRuIbEFjPR9Otw=="],
 
     "node-addon-api": ["node-addon-api@8.9.2", "", {}, "sha512-VijLXbi3UACN69I0JVXJsX4tjACjNoQDgv2gTF6sx2wWEi8tkSg2eX8p5gSIFi8z2+DL3oHmY6OyKce38SDolg=="],
 
